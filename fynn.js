@@ -7,6 +7,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   function mine(s) { return crs(s).map(function (p) { return { tg: p.i }; }); }
   function k(n) { return M.K[n]; }
   function oppsWith(s, f) { var r = []; s.opp.forEach(function (o, i) { if (!o.out && f(o)) r.push(i); }); return r; }
+  function fights(s) { return !!s.fi; } function slip(s, p, a) { var c = M.byId(s, a.tg); if (c) c.kw |= K.UNB; }
   function theirs(s) { return M.refs(s, M.isCreature); }
   function gear(s) { return M.refs(s, M.isAE).map(function (x) { return { tg: x }; }); }
   function equip(m) { return { n: 'equip', m: m, sorc: 1, opts: function (s, p) { return crs(s).filter(function (c) { return c.i !== p.at && c.i !== p.i; }).map(function (c) { return { tg: c.i }; }); }, run: function (s, p, a) { p.at = a.tg; M.fall(s); } }; }
@@ -76,7 +77,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
 
   // ---- lands
   add('Forest', '', 'Basic Land — Forest', '', { mana: ['G'], keep: 1, tx: 'Makes one green mana.' });
-  add('Access Tunnel', '', 'Land', '', { mana: ['C'], keep: 0, tx: 'Makes one colorless mana. It can also get a small creature past blockers, but nobody blocks here.' });
+  add('Access Tunnel', '', 'Land', '', { mana: ['C'], keep: 0, ab: [{ n: 'can\'t be blocked', m: '{3}', tap: 1, ok: fights, opts: function (s) { return crs(s).filter(function (p) { return M.power(s, p) <= 3; }).map(function (p) { return { tg: p.i }; }); }, run: slip }], tx: 'Makes one colorless mana. It can also get a small creature past blockers, but nobody blocks here.' });
   add('Boseiju, Who Endures', '', 'Legendary Land', '', {
     mana: ['G'], keep: 1.2, tx: 'Makes one green mana. Or discard it to destroy an opponent\'s artifact, enchantment or special land.',
     hab: { n: 'destroy an opponent\'s artifact', m: '{1}{G}', cf: function (s) { var n = crs(s).filter(function (p) { return C[p.k].leg && (C[p.k].ty & 2); }).length; return M.cost(n ? '{G}' : '{1}{G}'); }, opts: function (s) { return M.refs(s, function (p) { return M.isAE(p) || ((C[p.k].ty & 1) && !C[p.k].basic); }).map(function (x) { return { tg: x }; }); }, run: function (s, a) { var p = M.ref(s, a.tg); M.wreck(s, a.tg); if (s.fi && p) M.F.landFor(s, p.w - 1); } }
@@ -86,11 +87,11 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   add('Karn\'s Bastion', '', 'Land', '', { mana: ['C'], keep: 0.9, tx: 'Makes one colorless mana. Four mana and tap: proliferate.', why: 'Spare mana turns into more poison.', ab: [{ n: 'proliferate', m: '{4}', tap: 1, pro: 1, run: function (s) { M.proliferate(s); } }] });
   add('Lair of the Hydra', '', 'Land', '', { mana: ['G'], keep: 3, tapped: function (s) { return s.bf.filter(function (p) { return C[p.k].ty & 1; }).length >= 2; }, tx: 'Makes one green mana. Enters tapped if you already have two lands. Pay X and a green: it becomes an X/X creature this turn.', ab: [{ n: function (s, p, a) { return 'become a ' + a.x + '/' + a.x; }, m: '{G}', x: 1, ok: function (s, p) { return !p.an; }, run: function (s, p, a) { p.an = a.x; } }] });
   add('Pendelhaven', '', 'Legendary Land', '', { mana: ['G'], keep: 1.5, tx: 'Makes one green mana. Or tap it to give a 1/1 creature +1/+2 this turn.', ab: [{ n: '+1/+2', m: '', tap: 1, opts: function (s) { return crs(s).filter(function (p) { return M.power(s, p) === 1 && M.tough(s, p) === 1; }).map(function (p) { return { tg: p.i }; }); }, run: function (s, p, a) { var c = M.byId(s, a.tg); c.pw++; c.tg += 2; } }] });
-  add('Rogue\'s Passage', '', 'Land', '', { mana: ['C'], keep: 0, tx: 'Makes one colorless mana. It can also get a creature past blockers, but nobody blocks here.' });
+  add('Rogue\'s Passage', '', 'Land', '', { mana: ['C'], keep: 0, ab: [{ n: 'can\'t be blocked', m: '{4}', tap: 1, ok: fights, opts: mine, run: slip }], tx: 'Makes one colorless mana. It can also get a creature past blockers, but nobody blocks here.' });
   add('War Room', '', 'Land', '', { mana: ['C'], keep: 0.8, tx: 'Makes one colorless mana. Three mana, tap and 1 life: draw a card.', why: 'Spare mana turns into cards.', ab: [{ n: 'draw a card', m: '{3}', tap: 1, life: 1, run: function (s) { M.draw(s, 1, 'War Room'); } }] });
 
   // ---- the commander
-  add('Fynn, the Fangbearer', '{1}{G}', 'Legendary Creature — Human Warrior', '1/3', {
+  add('Fynn, the Fangbearer', '{1}{G}', 'Legendary Creature — Human Warrior', '1/3', { venom: 1,
     kw: K.DT, tx: 'Deathtouch. Whenever one of your creatures with deathtouch hits a player, that player gets two poison counters.',
     why: 'Without him, deathtouch hits give no poison.', onHit: function (s, w, h) { if (h.dt) M.poison(s, s.opp[h.o], 2); }
   });
@@ -138,12 +139,12 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     etb: function (s) { var o = M.refs(s, function (p) { return C[p.k].ty & 4; }); if (o.length) M.wreck(s, o[0]); else if (M.PEND.corrupt.opts(s).length) s.pend.push({ k: 'corrupt' }); }
   });
   add('Beast Whisperer', '{2}{G}{G}', 'Creature — Elf Druid', '2/3', { tx: 'Draw a card whenever you cast a creature.', why: 'Every creature you cast after it draws a card.', onCastC: function (s) { M.draw(s, 1, 'Beast Whisperer'); } });
-  add('Questing Beast', '{2}{G}{G}', 'Legendary Creature — Beast', '4/4', { kw: K.DT | K.HA | K.VI, tx: 'Deathtouch, haste and vigilance: it attacks the turn it arrives.', why: 'It attacks the turn it arrives.' });
+  add('Questing Beast', '{2}{G}{G}', 'Legendary Creature — Beast', '4/4', { sure: 1, dodge: function (s, b) { return M.power(s, b) <= 2; }, kw: K.DT | K.HA | K.VI, tx: 'Deathtouch, haste and vigilance: it attacks the turn it arrives.', why: 'It attacks the turn it arrives.' });
   add('Saryth, the Viper\'s Fang', '{2}{G}{G}', 'Legendary Creature — Human Warlock', '3/4', {
     tapDT: 1, untHex: 1, tx: 'Your other tapped creatures have deathtouch, so every attacker does. Your other untapped creatures can\'t be targeted by opponents. One mana, tap: untap another creature or land.', why: 'It gives your other attackers deathtouch, so each hit counts for Fynn.',
     ab: [{ n: 'untap', m: '{1}', tap: 1, opts: function (s, p) { return s.bf.filter(function (q) { return q !== p && q.tp && (isC(q) || (C[q.k].ty & 1)); }).map(function (q) { return { tg: q.i }; }); }, run: function (s, p, a) { M.byId(s, a.tg).tp = 0; } }]
   });
-  add('Toski, Bearer of Secrets', '{3}{G}', 'Legendary Creature — Squirrel', '1/1', { kw: K.IND, must: 1, tx: 'Can\'t be destroyed. Has to attack every turn. Draw a card for each creature of yours that hits a player.', why: 'Every creature that hits draws you a card.', onHit: function (s) { M.draw(s, 1, 'Toski'); } });
+  add('Toski, Bearer of Secrets', '{3}{G}', 'Legendary Creature — Squirrel', '1/1', { nocounter: 1, kw: K.IND, must: 1, tx: 'Can\'t be destroyed. Has to attack every turn. Draw a card for each creature of yours that hits a player.', why: 'Every creature that hits draws you a card.', onHit: function (s) { M.draw(s, 1, 'Toski'); } });
   add('Contaminant Grafter', '{4}{G}', 'Creature — Phyrexian Druid', '5/5', {
     kw: K.TR, tox: 1, late: 1, tx: 'Trample, toxic 1. When your creatures hit, proliferate once. At your end step, if someone has three poison, draw a card and you may put a land into play.', why: 'Every attack that hits also proliferates.',
     onHits: function (s) { M.proliferate(s); },
@@ -152,7 +153,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   add('Ohran Frostfang', '{3}{G}{G}', 'Snow Creature — Snake', '2/6', { atkDT: 1, tx: 'Your attackers have deathtouch. Draw a card for each creature of yours that hits a player.', why: 'Every attacker gives poison and draws a card.', onHit: function (s) { M.draw(s, 1, 'Ohran Frostfang'); } });
   add('Vorinclex, Monstrous Raider', '{4}{G}{G}', 'Legendary Creature — Phyrexian Praetor', '6/6', { kw: K.TR | K.HA, dbl: 1, tx: 'Trample and haste. Doubles every counter you give, poison included.', why: 'It doubles all your poison from now on.' });
   add('Hornet Queen', '{4}{G}{G}{G}', 'Creature — Insect', '2/2', { kw: K.DT | K.FLY, tx: 'Flying and deathtouch. Brings four 1/1 fliers with deathtouch.', why: 'Five new attackers from one card.', etb: function (s) { M.enter(s, [k('Insect'), k('Insect'), k('Insect'), k('Insect')]); } });
-  add('Tyrranax Rex', '{4}{G}{G}{G}', 'Creature — Phyrexian Dinosaur', '8/8', { kw: K.TR | K.HA, tox: 4, ward: 1, tx: 'Trample, haste and toxic 4: a hit gives four poison, the turn it arrives.', why: 'Four poison on the turn it arrives.' });
+  add('Tyrranax Rex', '{4}{G}{G}{G}', 'Creature — Phyrexian Dinosaur', '8/8', { nocounter: 1, kw: K.TR | K.HA, tox: 4, ward: 1, tx: 'Trample, haste and toxic 4: a hit gives four poison, the turn it arrives.', why: 'Four poison on the turn it arrives.' });
 
   // ---- artifacts and enchantments
   add('Sol Ring', '{1}', 'Artifact', '', { mana: ['C', 2], keep: -1, tx: 'Taps for two colorless mana.', why: 'Two extra mana every turn from now on.' });
@@ -189,7 +190,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   add('Sylvan Library', '{1}{G}', 'Enchantment', '', { tx: 'Each turn you may draw two extra, then put two back or pay 4 life for each one you keep.', why: 'You see three cards every turn and keep the best.', onDraw: function (s) { s.pend.push({ k: 'syl1' }); } });
 
   // ---- spells
-  add('Arachnogenesis', '{2}{G}', 'Instant', '', { tx: 'Makes a spider for each creature attacking you and stops the other damage. Nobody attacks here, so it does nothing in this app.', run: function () { } });
+  add('Arachnogenesis', '{2}{G}', 'Instant', '', { tx: 'Makes a spider for each creature attacking you and stops the other damage. Nobody attacks here, so it does nothing in this app.', fogs: 1, run: function (s) { if (!s.inc) return; var l = []; s.inc.a.forEach(function () { l.push(M.K.Spider); }); M.enter(s, l); s.fog |= 1; } });
   add('Beast Within', '{2}{G}', 'Instant', '', {
     tx: 'Destroys any one thing. Whoever owned it gets a 3/3 Beast.',
     opts: function (s) { return M.refs(s, function (p) { return !(C[p.k].ty & 1); }).map(function (x) { return { tg: x }; }).concat(s.bf.map(function (p) { return { tg: p.i }; })); },
@@ -204,7 +205,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   });
   add('Legolas\'s Quick Reflexes', '{G}', 'Instant', '', { saves: 1, opts: mine, tx: 'Untaps one of your creatures, and opponents can\'t target it this turn. When it taps this turn, it deals damage equal to its power to a creature. Your Hornet Nest is a good one.', why: 'It saves one creature.', run: function (s, a, p) { p.tp = 0; p.kw |= K.HEX | K.REACH; p.qr = 1; } });
   add('Nature\'s Lore', '{1}{G}', 'Sorcery', '', { tx: 'Puts a land with the type Forest from your library into play, untapped.', why: 'You\'re a land ahead from now on.', run: function (s) { M.search(s, { to: 'bf', left: 1, ok: 'forest', auto: 1, ask: 'Nature\'s Lore: which Forest goes into play?' }); } });
-  add('Obscuring Haze', '{2}{G}', 'Instant', '', { free: M.hasCmd, tx: 'Stops all damage from opponents\' creatures this turn. Free with Fynn out. Nobody attacks here, so it does nothing in this app.', run: function () { } });
+  add('Obscuring Haze', '{2}{G}', 'Instant', '', { free: M.hasCmd, tx: 'Stops all damage from opponents\' creatures this turn. Free with Fynn out. Nobody attacks here, so it does nothing in this app.', fogs: 1, run: function (s) { s.fog |= 2; } });
   add('Smell Fear', '{1}{G}', 'Sorcery', '', {
     tx: 'Proliferate, then one of your creatures may fight an opponent\'s creature.', why: 'It adds poison to everyone who already has some.',
     opts: function (s) { var o = theirs(s), r = []; crs(s).forEach(function (p) { r.push({ tg: p.i }); o.forEach(function (x) { r.push({ tg: p.i, foe: x }); }); }); return r; },

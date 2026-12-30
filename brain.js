@@ -11,6 +11,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   // ---- how good a finished trial is: turns until the table is out, lower is better
   /* 60% is the turn the last opponent goes out, 40% the average turn they go out. Life lost counts a little. */
   B.cost = function (s) {
+    if (s.fi) return 10 * (1 - M.F.odds(s)); // when they fight back: 1 is ten games in a hundred
     var P = M.PLAY[s.deck], need = P.need || function (z, o) { return 10 - o.p; }, last = 0, sum = 0, n = s.opp.length, t = M.when(s), left = s.opp.filter(function (o) { return !o.out; }).map(function (o) { return need(s, o); }).sort(function (a, c) { return a - c; });
     s.opp.forEach(function (o) { if (o.out) { sum += o.out; if (o.out > last) last = o.out; } });
     if (left.length && P.est) { last = sum = 0; left.forEach(function () { last = t + P.est(s); }); sum = last * n; }
@@ -19,9 +20,11 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     return s.over < 0 ? v + 10 : v;
   };
   /* Take action a from s, then let the quick player finish. */
-  B.trial = function (s, a, seed) {
+  B.trial = function (s, a, seed, far) {
     var P = M.PLAY[s.deck], t = M.clone(s), stop = s.turn + (P.go || B.GO), n = 0; M.reshuffleUnseen(t, seed); t.fast = 1;
     if (a) M.apply(t, a);
+    // when they fight back, play two more of your turns and judge the position from there
+    if (s.fi) { stop = s.turn + (far || 2); while (!t.over && !(t.turn >= stop && t.ph === 'm1' && !t.pend.length) && n++ < 1200) M.apply(t, P.step(t)); return B.cost(t); }
     while (!t.over && t.turn < stop && n++ < 1200) M.apply(t, P.step(t));
     return B.cost(t);
   };
@@ -30,7 +33,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   function key(s) {
     var late = s.ph !== 'm1' && s.ph !== 'cb' && s.ph !== 'da' && s.ph !== 'bc', raw = s.pend.length || s.atk;
     var bf = s.bf.map(function (p) { return p.k + (p.k !== p.o ? 'o' + p.o : '') + (p.sz ? 'z' + p.sz : '') + (p.st ? 't' + p.st : '') + (p.n ? 'n' + p.n : '') + (p.im && p.im.length ? 'i' + p.im.join('_') : '') + '.' + p.tp + (p.sk ? 's' : '') + (p.c || '') + (p.m ? 'm' + p.m : '') + (p.at ? 'a' + (M.byId(s, p.at) || {}).k : '') + (late ? '' : '.' + p.pw + '.' + p.kw + '.' + p.an) + (raw ? '#' + p.i : ''); }).sort().join(',');
-    return s.ph + s.went + s.ld + s.cz + s.tax + s.rev + '.' + s.used.map(function (i) { var p = M.byId(s, i); return p ? p.k + 'o' + p.o : 'x'; }).sort().join('_') + '.' + (s.gone.length ? 'g' + s.gone.map(function (p) { return p.k; }).sort().join('_') : '') + (s.oi || '') + '.' + s.xt + '.' + s.tide + '.' + s.sc + (s.dr.length ? 'd' : '') + '|' + (s.imp.length ? s.imp.slice().sort().join(',') : '') + (s.fore.length ? 'f' + s.fore.join(';') : '') + '|' + s.life + '|' + s.hand.slice().sort().join(',') + '|' + bf + '|' + s.opp.map(function (o) { return o.out ? 'x' : o.p + '/' + o.l + '/' + o.bf.map(function (p) { return p.k + '.' + p.tp + (p.c || '') + (p.m ? 'm' + p.m : '') + (p.at ? 'a' : ''); }).sort().join(';') + (o.hand.length || ''); }).join(',') + '|' + s.pool.join('') + '|' + s.grave.slice().sort().join(',') + '|' + s.lib.slice(s.lib.length - s.kt).join(',') + '|' + (raw ? JSON.stringify([s.pend, s.atk]) : '');
+    return s.ph + s.went + s.ld + s.cz + s.tax + s.rev + '.' + s.used.map(function (i) { var p = M.byId(s, i); return p ? p.k + 'o' + p.o : 'x'; }).sort().join('_') + '.' + (s.gone.length ? 'g' + s.gone.map(function (p) { return p.k; }).sort().join('_') : '') + (s.oi || '') + (s.fog || '') + (s.blk ? JSON.stringify(s.blk) : '') + (s.inc ? 'i' + s.inc.i + s.inc.a.join('_') : '') + '.' + s.xt + '.' + s.tide + '.' + s.sc + (s.dr.length ? 'd' : '') + '|' + (s.imp.length ? s.imp.slice().sort().join(',') : '') + (s.fore.length ? 'f' + s.fore.join(';') : '') + '|' + s.life + '|' + s.hand.slice().sort().join(',') + '|' + bf + '|' + s.opp.map(function (o) { return o.out ? 'x' : o.p + '/' + o.l + '/' + o.bf.map(function (p) { return p.k + '.' + p.tp + (p.c || '') + (p.m ? 'm' + p.m : '') + (p.at ? 'a' : ''); }).sort().join(';') + (o.hand.length || ''); }).join(',') + '|' + s.pool.join('') + '|' + s.grave.slice().sort().join(',') + '|' + s.lib.slice(s.lib.length - s.kt).join(',') + '|' + (raw ? JSON.stringify([s.pend, s.atk]) : '');
   }
   function actKey(a) { return a.t === 'atk' ? 'atk' + JSON.stringify(a.as.slice().sort(function (x, y) { return x[0] - y[0]; })) : JSON.stringify(a); }
   function leafKey(s, a) { return key(s) + '>' + actKey(a); }
@@ -39,7 +42,8 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   function moves(s) {
     var P = M.PLAY[s.deck], out = [], L = M.legal(s); if (s.ph === 'xt') return L.slice(-1); // a loop is a win, not another lap
     L.forEach(function (a) {
-      if (a.t === 'atk') {
+      if (a.t === 'atk' && s.fi) M.CORE.attacks(s, a.can, P.splits).forEach(function (as) { out.push({ t: 'atk', as: as }); });
+      else if (a.t === 'atk') {
         P.splits(s, a.can).forEach(function (as) { out.push({ t: 'atk', as: as }); });
         // keep the mana makers home, if there is something left to cast
         var must = M.mustAttack(s).map(function (p) { return p.i; }), home = a.can.filter(function (id) { return !C[M.byId(s, id).k].mm || must.indexOf(id) >= 0; });
@@ -84,7 +88,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   /* Compare everything, a few trials each at first, then more for the ones still in the running. */
   B.analyze = function (start, effort) {
     start = M.clone(start); // the caller may go on playing
-    var e = (effort || 1) * (M.PLAY[start.deck].effort || 1), r = lines(start), l = r.list, base = 1000003;
+    var e = (effort || 1) * (start.fi ? { fynn: 0.5, pantlaza: 0.3, kefnet: 0.35 }[start.deck] : M.PLAY[start.deck].effort || 1), r = lines(start), l = r.list, base = 1000003;
     var rounds = [[5, 90], [20, 30], [70, 12], [200, 6], [500, 6]];
     if (l.length > 260) { l.forEach(function (x) { more(x, 1, base); }); l.sort(function (a, b) { return mean(a) - mean(b); }); l = l.slice(0, 260); }
     for (var i = 0; i < rounds.length && l.length > 1; i++) {
@@ -108,5 +112,5 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   B.path = path; B.key = key; B.leafKey = leafKey; B.lines = lines; B.shows = shows;
 
   // ---- opening hands
-  B.hand = function (s, n) { var t = 0, v = []; n = n || 400; for (var i = 0; i < n; i++) { var x = B.trial(s, { t: 'keep' }, 77003 + i * 7919); v.push(x); t += x; } var m = t / n, d = 0; v.forEach(function (x) { d += (x - m) * (x - m); }); return { mean: m, se: Math.sqrt(d / n / n) }; };
+  B.hand = function (s, n) { var t = 0, v = []; n = n || 400; for (var i = 0; i < n; i++) { var x = B.trial(s, { t: 'keep' }, 77003 + i * 7919, 5); v.push(x); t += x; } var m = t / n, d = 0; v.forEach(function (x) { d += (x - m) * (x - m); }); return { mean: m, se: Math.sqrt(d / n / n) }; };
 })(MTG);

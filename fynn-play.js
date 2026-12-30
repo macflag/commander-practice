@@ -156,6 +156,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     var v = worth(s, c, x), t = C[c].c.tot; return t > x.lands + 3 ? v * 0.35 : v + 0.2;
   }
   function respond(s, x, e, o) {
+    if (e.ev === 'big' || e.ev === 'ctr' || e.ev === 'art') return o[0];
     var pass = o[0], best = pass, bv = 0.8;
     if (e.ev !== 'wrath') { var aim = M.byId(s, e.tg); if (!aim || M.hexed(s, aim)) return pass; } // already safe or gone
     else if (M.myCreatures(s).every(function (p) { return M.kws(s, p) & KW.IND; })) return pass;
@@ -179,7 +180,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
 
   // ---- one step of a turn: the next thing to do, or null when done
   function step(s) {
-    var x = look(s); if (s.pend.length) return answer(s, x);
+    var x = look(s); if (s.pend.length) return s.pend[0].k === 'block' ? M.CORE.block(s) : answer(s, x);
     if (s.ph === 'cb') { var L = M.legal(s), b = L[L.length - 1], bq = 0; L.forEach(function (a) { if (a.t !== 'hab') return; var p = M.byId(s, a.tg), q = (x.fy && !M.atkDT(s, p) ? 2 : 0) + ((M.kws(s, p) & 2) ? 1 : 0); if (q > Math.max(bq, 1.5)) { bq = q; b = a; } }); return b; }
     if (s.ph === 'ot') return window_(s, x);
     var main1 = s.ph === 'm1', i, a;
@@ -196,7 +197,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     a = nextPlay(s, x, main1); if (a) return a;
     if (main1) {
       var ids = []; for (i = 0; i < s.bf.length; i++) if (M.canAttack(s, s.bf[i])) ids.push(s.bf[i].i);
-      if (ids.length) return { t: 'atk', as: splits(s, ids, true) };
+      if (ids.length) { if (!s.fi) return { t: 'atk', as: splits(s, ids, true) }; var rm = M.CORE.remove(s, 7); if (rm) return rm; var pa = M.CORE.pickAttack(s, ids, splits); if (pa) return { t: 'atk', as: pa }; }
     }
     return { t: 'end' };
   }
@@ -270,6 +271,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
 
   /* Which choices are worth looking at in the search. Everything else is legal but pointless. */
   function worthTrying(s, a) {
+    if (s.fi) { var wf = M.CORE.worthFight(s, a); if (wf !== undefined) return wf; }
     var d, p; switch (a.t) {
       case 'cast':
         d = C[a.k]; if (d.n === 'Arachnogenesis' || d.n === 'Obscuring Haze' || d.n === 'Dolmen Gate') return false;

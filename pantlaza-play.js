@@ -64,6 +64,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.CORE))
     }
   }
   function respond(s, x, e, o) {
+    if (e.ev === 'big' || e.ev === 'ctr' || e.ev === 'art') return o[0];
     if (e.ev !== 'wrath') { var aim = M.byId(s, e.tg); if (!aim || M.hexed(s, aim)) return o[0]; } else if (M.myCreatures(s).every(function (p) { return M.kws(s, p) & KW.IND; })) return o[0];
     var worthy = e.ev === 'wrath' ? x.pw >= 6 : C[M.byId(s, e.tg).k].c.tot >= 4 && x.lands > 4; if (!worthy) return o[0];
     return pick(o, function (a) { if (a.v) return 0; var d = C[a.act.k]; if (a.act.k === WILD && e.ev === 'wrath' && !a.act.mode && a.act.t === 'cast') return 3; if (a.act.t !== 'cast' || !d.saves) return -1; if (d.n === 'Akroma\'s Will' && a.act.mode === 0) return -1; return 10 - d.c.tot; });
@@ -74,14 +75,14 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.CORE))
   var AK = k('Akroma\'s Will'), IGN = k('Chandra\'s Ignition'), ACT = k('Blasphemous Act'), WILD = k('Return of the Wildspeaker'), TOP = k('Sensei\'s Divining Top'), OTE = k('Otepec Huntmaster'), HEATH = k('Windswept Heath'), WOLF = k('Kessig Wolf Run'), MOSS = k('Mosswort Bridge'), HEN = k('The Great Henge');
   function legalLand(s, x) { var b = null, v = -1e9, extra = s.bf.filter(function (p) { return C[p.k].extraLand; }).length; if (s.ld >= 1 + extra) return null; function see(c, f) { if (!(C[c].ty & 1)) return; (C[c].shock ? [{ pay: 1 }, { pay: 0 }] : [{}]).forEach(function (o) { var q = landVal(s, c, x, o) + (f ? 3 : 0); if (o.pay && s.life < 8) q -= 9; if (q > v) { v = q; b = Object.assign({ t: 'land', k: c }, o, f ? { f: 'e' } : {}); } }); } M.uniq(s.hand).forEach(function (c) { see(c); }); s.imp.forEach(function (c) { see(c, 1); }); return b; }
   function step(s) {
-    var x = look(s); if (s.pend.length) return answer(s, x); if (s.ph === 'cb') return { t: 'dmg' }; if (s.ph === 'xt') return { t: 'next' }; if (s.ph === 'ot') return window_(s, x);
-    if (s.ph === 'da') { var id = ids(s); return id.length ? { t: 'atk', as: splits(s, id, true) } : { t: 'noatk' }; }
+    var x = look(s); if (s.pend.length) return s.pend[0].k === 'block' ? M.CORE.block(s) : answer(s, x); if (s.ph === 'cb') return { t: 'dmg' }; if (s.ph === 'xt') return { t: 'next' }; if (s.ph === 'ot') return window_(s, x);
+    if (s.ph === 'da') { var id = ids(s), pb = id.length ? (s.fi ? M.CORE.pickAttack(s, id, splits) : splits(s, id, true)) : null; return pb ? { t: 'atk', as: pb } : { t: 'noatk' }; }
     var main1 = s.ph === 'm1', i, p, l = legalLand(s, x); if (l) return l;
     for (i = 0; i < s.bf.length; i++) { p = s.bf[i]; if (p.k === HEATH && !p.tp && s.life > 3) return { t: 'ab', p: p.i, a: 0 }; if (p.k === MOSS && !p.tp && !p.sk && p.im && M.myCreatures(s).reduce(function (n, q) { return n + Math.max(0, M.power(s, q)); }, 0) >= 10 && M.canPay(s, C[MOSS].ab[0].c, p.i) && !((C[p.im[0]].ty & 1) && s.ld)) return { t: 'ab', p: p.i, a: 0 }; }
     var a = nextPlay(s, x, main1); if (a) return a;
     if (main1) { for (i = 0; i < s.bf.length; i++) { p = s.bf[i]; if (p.k === OTE && !p.tp && M.ready(s, p)) { var t = null, bv = 1; s.bf.forEach(function (q) { if (M.isDino(q) && !M.ready(s, q) && !q.tp && M.canAim(s, q) && !(C[q.k].cant && C[q.k].cant(s, q)) && M.power(s, q) > bv) { bv = M.power(s, q); t = q; } }); if (t) return { t: 'ab', p: p.i, a: 0, tg: t.i }; } }
       for (i = 0; i < s.bf.length; i++) { p = s.bf[i]; if (p.k === WOLF && !p.tp) { var at = ids(s); if (at.length) { var y = 0; while (y < 15 && M.canPay(s, C[WOLF].ab[0].c, p.i, y + 1)) y++; if (y > 0) return { t: 'ab', p: p.i, a: 0, x: y, tg: at[0] }; } } }
-      if (s.bf.some(function (q) { return C[q.k].onCombat && C[q.k].onCombat(s, q, true); })) return { t: 'combat' }; var all = ids(s); if (all.length) return { t: 'atk', as: splits(s, all, true) }; }
+      if (s.bf.some(function (q) { return C[q.k].onCombat && C[q.k].onCombat(s, q, true); })) return { t: 'combat' }; var all = ids(s); if (all.length) { if (!s.fi) return { t: 'atk', as: splits(s, all, true) }; var rm = M.CORE.remove(s, 7); if (rm) return rm; var pa = M.CORE.pickAttack(s, all, splits); if (pa) return { t: 'atk', as: pa }; } }
     return { t: 'end' };
   }
   function ids(s) { var o = []; s.bf.forEach(function (p) { if (M.canAttack(s, p) && (M.power(s, p) > 0)) o.push(p.i); }); return o; }
@@ -103,6 +104,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.CORE))
 
   /* Which choices are worth looking at in the search. Everything else is legal but pointless here. */
   function worthTrying(s, a) {
+    if (s.fi) { var wf = X.worthFight(s, a); if (wf !== undefined) return wf; }
     var d, p, b; function top(f) { var q = null, v = -1; s.bf.forEach(function (z) { if (!M.isCreature(z)) return; var n = f(z); if (n > v) { v = n; q = z; } }); return v > 0 ? q : null; }
     switch (a.t) {
       case 'cast': d = C[a.k];

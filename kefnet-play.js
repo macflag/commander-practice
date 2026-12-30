@@ -38,17 +38,17 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.COMBO)
   function islands(s) { return s.bf.filter(function (p) { return C[p.k].sub.indexOf('Island') >= 0; }).length; }
   function loopy(s) { return on(s, I.RACK) || on(s, I.JACE) || on(s, I.MIR); }
   function respond(s, e, o) {
-    var big; if (e.ev === 'wrath') big = !!on(s, I.KEF); else { var t = M.byId(s, e.tg); if (!t || M.hexed(s, t)) return o[0]; big = t.k === I.KEF || C[t.k].engine; } if (!big) return o[0];
+    var big, sx = M.SPELLS[e.sp | 0]; if (e.ev === 'ctr') { var hit = s.pend.filter(function (z) { return z.id === e.hits || (z.e && z.e.id === e.hits); })[0], hc = hit ? C[hit.c === undefined ? hit.e.c : hit.c] : null; big = hc && (hc.turns || hc.engine || hc.c.tot >= 7); } else if (e.ev === 'big') big = sx.fin || sx.mv >= 7; else if (e.ev === 'wrath') big = !!on(s, I.KEF); else { var t = M.byId(s, e.tg); if (!t || M.hexed(s, t)) return o[0]; big = t.k === I.KEF || C[t.k].engine; } if (!big) return o[0];
     return pick(o, function (a) { if (a.v) return 0; if (a.act.t === 'ab') return 9; var c = a.act.k; if (a.act.t === 'hab') return 2.5; if (!C[c].counters) return on(s, HORROR) ? 5.5 - M.castCost(s, c, 'h', a.act).tot : -1; if (c === I.REV || c === I.MUD) return 1; return 6 - M.castCost(s, c, 'h', a.act).tot - (a.act.pitch !== undefined ? 0.5 + keep(s, a.act.pitch) * 0.3 : 0) - (c === k('Cryptic Command') ? 1 : 0); });
   }
 
   // ---- one step of a turn
   function step(s) {
-    if (s.pend.length) return answer(s); if (s.ph === 'cb') return { t: 'dmg' }; if (s.ph === 'xt') return M.loop(s) ? { t: 'claim' } : { t: 'next' }; if (s.ph === 'ot') return window_(s);
+    if (s.pend.length) return s.pend[0].k === 'block' ? M.CORE.block(s) : answer(s); if (s.ph === 'cb') return { t: 'dmg' }; if (s.ph === 'xt') return M.loop(s) ? { t: 'claim' } : { t: 'next' }; if (s.ph === 'ot') return window_(s);
     var i, q, a, m1 = s.ph === 'm1'; if (!s.ld) { a = land(s); if (a) return a; }
     for (i = 0; i < s.bf.length; i++) { q = s.bf[i]; if (FETCH.indexOf(q.k) >= 0 && !q.tp && s.life > 3) return { t: 'ab', p: q.i, a: 0 }; }
     a = play(s); if (a) return a;
-    if (m1) { var ids = s.bf.filter(function (z) { return M.canAttack(s, z) && M.power(s, z) > 0; }).map(function (z) { return z.i; }); if (ids.length) return { t: 'atk', as: splits(s, ids, true) }; }
+    if (m1) { var ids = s.bf.filter(function (z) { return M.canAttack(s, z) && M.power(s, z) > 0; }).map(function (z) { return z.i; }); if (ids.length) { if (!s.fi) return { t: 'atk', as: splits(s, ids, true) }; var rm = M.CORE.remove(s, 8); if (rm) return rm; var pa = M.CORE.pickAttack(s, ids, splits); if (pa) return { t: 'atk', as: pa }; } }
     a = setTop(s); if (a) return a; return { t: 'end' };
   }
   function land(s) { var l = M.uniq(s.hand.filter(function (c) { return C[c].ty & 1; })); if (!l.length) return null; var n = lands(s), blue = s.bf.filter(function (p) { return (C[p.k].ty & 1) && (C[p.k].mm & 2); }).length; return { t: 'land', k: pick(l.map(function (c) { return { k: c }; }), function (a) { var c = a.k, v = c === ISLE ? 5 : FETCH.indexOf(c) >= 0 ? 5.5 : c === k('Ancient Tomb') ? (blue ? 7 : 4) : c === LAND2 ? (n < 2 && !s.hand.some(function (h) { return C[h].c.tot === n + 1 && !(C[h].ty & 1); }) ? 6 : 3) : c === SANCT ? (islands(s) >= 3 ? (s.grave.some(function (g) { return C[g].turns; }) ? 9 : 4) : n < 2 ? 5.2 : 2) : c === k('Otawara, Soaring City') ? 5.1 : 3.5; if (!(C[c].mm & 2) && FETCH.indexOf(c) < 0 && blue < 2) v -= 2; return v; }).k }; }
@@ -105,6 +105,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.COMBO)
     for (var i = 0; i < spL.length; i++) if (spL[i][1] !== not && s.hand.indexOf(spL[i][1]) >= 0) return spL[i][1]; return -1;
   }
   function worthTrying(s, a) {
+    if (s.fi) { var wf = M.CORE.worthFight(s, a); if (wf !== undefined) return wf; }
     var d, q; switch (a.t) {
       case 'cast': d = C[a.k]; if (IDLE.indexOf(a.k) >= 0 || d.counters && a.k !== k('Cryptic Command')) return false; if (a.alt || a.back) return false; if (a.dh !== undefined) { if (a.k !== I.ENTER && a.k !== I.MAN && !d.turns && DIG.indexOf(a.k) < 0) return false; return a.dh === spareCard(s, a.k); }
         if (a.k === I.WHIR) { q = [2, 5]; return q.indexOf(a.x) >= 0; } if (a.k === TIDE) return s.ph !== 'ot' && islands(s) >= 3 && s.hand.length > 2; if (a.k === I.MAN) return s.lib.length < 5; if (a.k === I.HALLS) return has(s, I.ENTER) && has(s, I.MAN); if (a.k === GREAVES) return !!s.tr; if (a.k === k('Cryptic Command')) return a.mode === 2 ? !s.ld && s.ph !== 'ot' && typeof a.tg === 'number' && M.byId(s, a.tg).k === SANCT && islands(s) >= 4 && s.grave.some(function (g) { return C[g].turns; }) : !s.tr && M.manaLeft(s) >= 6 && a.mode === 1; if (s.ph === 'ot') return a.k !== HORROR || true; return a.k !== I.MYST || s.bf.some(function (p) { return p.k === I.JACE; }); 
