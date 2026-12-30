@@ -21,7 +21,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
   function tribe(s, i, t) { var n = 0, l = bf(s, i); for (var j = 0; j < l.length; j++) if (C[l[j].k].tb & t) n++; return n; }
   function has(s, i, c) { var l = bf(s, i); for (var j = 0; j < l.length; j++) if (l[j].k === c) return l[j]; return null; }
   function on(s, p) { return M.side(s, p).indexOf(p) >= 0; }
-  function own(p) { return p.w - 1; }
+  function own(p) { return (p.w | 0) - 1; }
   function nm(i) { return i < 0 ? 'you' : M.OPP[i]; }
   function best(l, f) { var b = null, v = -1e9; for (var i = 0; i < l.length; i++) { var q = f(l[i]); if (q > v) { v = q; b = l[i]; } } return b; }
   F.others = others;
@@ -49,14 +49,15 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
   // ---- life
   /* Someone loses life, by damage or otherwise. */
   function lose(s, j, n) {
-    if (n <= 0 || s.over || (j >= 0 && s.opp[j].out)) return; var i, a = s.act;
+    if (n <= 0 || s.over || (j >= 0 && s.opp[j].out)) return 0; var i, a = s.act;
     if (a >= 0 && a !== j && has(s, a, LETTER)) n *= 2; s.lt[j + 1] += n;
-    if (j < 0) { s.life -= n; if (s.life <= 0) { s.over = -1; say(s, 'You ran out of life.'); return; } } else { s.opp[j].l -= n; M.checkOut(s, s.opp[j]); }
+    if (j < 0) { s.life -= n; if (s.life <= 0) { s.over = -1; say(s, 'You ran out of life.'); return n; } } else { s.opp[j].l -= n; M.checkOut(s, s.opp[j]); }
     for (i = 0; i < 3; i++) if (i !== j && !s.opp[i].out && has(s, i, CONQ)) s.opp[i].l += n;
+    return n;
   }
   F.lose = lose; var LETTER = k('Bloodletter of Aclazotz'), CONQ = k('Bloodthirsty Conqueror');
   function gain(s, i, n) { if (n > 0) { if (i < 0) M.gain(s, n); else s.opp[i].l += n; } }
-  function eachLoses(s, i, n) { others(s, i).forEach(function (j) { lose(s, j, n); }); }
+  function eachLoses(s, i, n) { return others(s, i).reduce(function (z, j) { return z + lose(s, j, n); }, 0); }
   /* How dangerous a player looks: what is in play, and how healthy they are. */
   function threat(s, j) { var v = 0; bf(s, j).forEach(function (p) { if (!(C[p.k].ty & 1)) v += M.worthOf(s, p); }); return v + lifeOf(s, j) * 0.1; }
   F.threat = threat;
@@ -75,19 +76,24 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
   /* A basic land for a player whose card was destroyed or exiled that way. */
   F.landFor = function (s, i, tapped) { var o = s.opp[i], j = -1; o.lib.forEach(function (c, q) { if (C[c].basic) j = q; }); if (j < 0) return; var c = o.lib.splice(j, 1)[0]; F.enter(s, i, [c], { tp: tapped ? 1 : 0 }); };
   function addC(s, p, n) { if (p.w && s.bf.some(function (q) { return C[q.k].dbl; })) n = Math.floor(n / 2); p.c += n; if (p.m) { var x = Math.min(p.m, p.c); p.m -= x; p.c -= x; } } // Vorinclex halves theirs
-  F.addC = addC;
+  F.addC = addC; var DROVER = k('Twilight Drover'), SANG = k('Sangromancer');
+  /* A creature token left play, anybody's. */
+  F.tokGone = function (s) { for (var i = 0; i < 3; i++) { var d = !s.opp[i].out && has(s, i, DROVER); if (d) addC(s, d, 1); } };
+  /* Player j discarded a card. */
+  F.discarded = function (s, j) { for (var i = 0; i < 3; i++) if (i !== j && !s.opp[i].out && has(s, i, SANG)) gain(s, i, 3); };
+  /* One of your creatures entered. */
+  F.yours = function (s, p) { if (C[p.k].tb & ELF) for (var i = 0; i < 3; i++) { var v = !s.opp[i].out && has(s, i, VANG); if (v) addC(s, v, 1); } };
   F.left = function (s, p, to) {
     var i = own(p), o = s.opp[i], f = C[p.k].fx, j, q; if (o.out) return;
-    if (M.isTok(p) && M.isCreature(p)) for (j = 0; j < o.bf.length; j++) { q = o.bf[j]; if (C[q.k].fx && C[q.k].fx.tokgone) addC(s, q, 1); }
+    void j; void q; if (M.isTok(p) && M.isCreature(p)) F.tokGone(s);
     if (f && f.left) f.left(s, i, p); void to;
   };
   /* Creatures died: everyone who cares hears about each of them, the ones that died at the same moment too. was: the boards just before. */
   F.died = function (s, l, was) {
     l.forEach(function (p) {
-      for (var i = 0; i < 3; i++) { if (s.opp[i].out) continue; var b = was[i], mine = own(p) === i; for (var j = 0; j < b.length; j++) { var w = b[j], f = C[w.k].fx; if (f && f.die && (w === p || on(s, w) || l.indexOf(w) >= 0)) f.die(s, i, w, p, mine); if (mine && w.at === p.i && w.k === CLAMP) draw(s, i, 2); } }
+      for (var i = 0; i < 3; i++) { if (s.opp[i].out) continue; var b = was[i], mine = own(p) === i; for (var j = 0; j < b.length; j++) { var w = b[j], f = C[w.k].fx; if (f && f.die && (w === p || on(s, w) || l.indexOf(w) >= 0)) f.die(s, i, w, p, mine); } if (mine && p.cl) { p.cl = 0; draw(s, i, 2); } }
     });
   };
-  var CLAMP = k('Skullclamp');
   /* One of yours died. */
   F.mineDied = function (s, p) { F.died(s, [p], s.opp.map(function (o) { return o.bf.slice(); })); };
   /* Their answers to a board clear. */
@@ -115,13 +121,13 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
   /* The best thing to remove, over everybody else's boards. */
   function pickTarget(s, i, f, col) { var l = []; others(s, i).forEach(function (j) { var w = (0.9 + Math.min(0.35, threat(s, j) * 0.004)) * (j < 0 ? 0.6 + 0.4 * F.T.you[s.deck] : 1); bf(s, j).forEach(function (p) { if (!f(p) || !aimable(s, i, p, col)) return; l.push([p, M.worthOf(s, p) * w * (0.92 + 0.16 * M.rnd(s)) + (!p.w && C[p.k].engine ? 4 : 0)]); }); }); return best(l, function (x) { return x[1]; }); }
   /* A spell or ability of theirs hits one card. x: the entry in M.SPELLS. If it's yours you may answer first. */
-  function zap(s, i, sp, p, src) {
-    var x = M.SPELLS[sp]; if (!p.w) { if (s.log) say(s, M.OPP[i] + (x.abil ? ' uses ' : ' casts ') + x.n + ' on ' + C[p.k].n + '.'); if (!x.abil) M.aimed(s, p); s.pend.push({ k: 'respond', ev: M.isCreature(p) ? 'spot' : 'art', sp: sp, tg: p.i, who: i, src: src ? src.i : 0 }); return; }
-    if (s.log) say(s, M.OPP[i] + (x.abil ? ' uses ' : ' casts ') + x.n + ' on ' + M.OPP[own(p)] + '\'s ' + C[p.k].sn + '.'); F.zapped(s, i, sp, p, src);
+  function zap(s, i, sp, p, src, amt) {
+    var x = M.SPELLS[sp]; if (!p.w) { if (s.log) say(s, M.OPP[i] + (x.abil ? ' uses ' : ' casts ') + x.n + ' on ' + C[p.k].n + '.'); if (!x.abil) M.aimed(s, p); s.pend.push({ k: 'respond', ev: M.isCreature(p) ? 'spot' : 'art', sp: sp, tg: p.i, who: i, src: src ? src.i : 0, amt: amt | 0 }); return; }
+    if (s.log) say(s, M.OPP[i] + (x.abil ? ' uses ' : ' casts ') + x.n + ' on ' + M.OPP[own(p)] + '\'s ' + C[p.k].sn + '.'); F.zapped(s, i, sp, p, src, amt);
   }
-  F.zapped = function (s, i, sp, p, src) {
+  F.zapped = function (s, i, sp, p, src, amt) {
     var x = M.SPELLS[sp], j = own(p), v = Math.max(0, M.power(s, p)), mv = C[p.k].c.tot;
-    if (x.shrink) { p.pw -= x.shrink(s, i); p.tg -= x.shrink(s, i); M.fallFoes(s); return; }
+    if (x.shrink) { p.pw -= amt; p.tg -= amt; M.fallFoes(s); return; }
     M.killFoes(s, [p], x.exile ? 'exile' : x.bounce ? 'hand' : 'destroy');
     if (x.then === 'life') s.opp[j].l += v; if (x.then === 'land') F.landFor(s, j, 1); if (x.then === 'ready') F.landFor(s, j); if (x.then === 'grasp') lose(s, i, 2); if (x.then === 'feed') lose(s, i, mv); if (x.then === 'beast') F.tok(s, j, k('Beast'), 1); if (x.then === 'gift') F.tok(s, j, k('Elephant'), 1);
     if (x.then === 'apparition' && src && on(s, src)) { src.n = mv; src.st = j + 2; }
@@ -195,6 +201,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
   };
   /* Combat damage is dealt. l: [{p attacker, d the player it attacks, b its blockers}]. who: the attacking player. */
   F.combat = function (s, l, who) {
+    F.now = l.map(function (e) { return e.p.i; }); // who is attacking, for cards that ask
     var i, step, double = l.some(function (e) { return [e.p].concat(e.b).some(function (p) { return (e.p === p ? atkKw(s, p) : M.kws(s, p)) & 6144; }); }), beast = s.bf.some(function (p) { return C[p.k].sure; }), dol = who < 0 && DOL(s);
     function off(p) { if (!p.w && beast) return false; return (s.fog & 4) || ((s.fog & 1) && !/Spider/.test(C[p.k].sub)) || ((s.fog & 2) && p.w); }
     function acts(kk) { return !double || (step === 0 ? (kk & 6144) > 0 : !(kk & 4096) || (kk & 2048) > 0); }
@@ -278,11 +285,11 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
   F.step = function (s) {
     var i = 3 - s.oi, o = s.opp[i], p, j; if (o.out) { s.oi--; s.fst = 0; return; } s.act = i;
     switch (s.fst) {
-      case 0: eot(s); s.dr = []; s.sc = 0; s.tide = 0; s.used = []; say(s, '— ' + M.OPP[i] + '\'s turn —'); o.ld = 0; o.bf.forEach(function (q) { q.tp = 0; q.sk = 0; }); F.untapStep(s, i); F.upkeep(s); o.bf.slice().forEach(function (q) { var f = C[q.k].fx; if (f && f.up && !s.over) f.up(s, i, q); }); if (!o.out && !s.over) draw(s, i, 1); s.fst = 1; return;
+      case 0: eot(s); s.dr = []; s.sc = 0; s.tide = 0; s.used = []; say(s, '— ' + M.OPP[i] + '\'s turn —'); o.ld = 0; o.bf.forEach(function (q) { q.tp = 0; q.sk = 0; }); F.untapStep(s, i); F.upkeep(s); if (s.owe) { M.draw(s, s.owe, 'Arcane Denial'); s.owe = 0; } o.bf.slice().forEach(function (q) { var f = C[q.k].fx; if (f && f.up && !s.over) f.up(s, i, q); }); if (!o.out && !s.over) draw(s, i, 1); s.fst = 1; return;
       case 1: if (!playOne(s, i, 1)) { s.fst = 2; } return;
       case 2: s.fst = 3; o.fl = 0; o.bf.slice().forEach(function (q) { var f = C[q.k].fx; if (f && f.pre && on(s, q)) f.pre(s, i, q); }); attack(s, i); return;
       case 3: if (!playOne(s, i, 2)) s.fst = 4; return;
-      default: o.fl = 0; o.bf.slice().forEach(function (q) { var f = C[q.k].fx; if (f && f.end && !s.over) f.end(s, i, q); }); while (o.hand.length > 7) { j = best(o.hand, function (c) { return (C[c].ty & 1 ? 5 : 0) + (C[c].c.tot > 6 ? 3 : 0) + M.rnd(s); }); o.hand.splice(o.hand.indexOf(j), 1); o.gr.push(j); } for (p = 0; p < 3; p++) s.opp[p].bf.forEach(function (q) { q.dm = 0; }); s.fst = 0; s.oi--; s.act = ME; return;
+      default: o.fl = 0; o.bf.slice().forEach(function (q) { var f = C[q.k].fx; if (f && f.end && !s.over) f.end(s, i, q); }); while (o.hand.length > 7) { j = best(o.hand, function (c) { return (C[c].ty & 1 ? 5 : 0) + (C[c].c.tot > 6 ? 3 : 0) + M.rnd(s); }); o.hand.splice(o.hand.indexOf(j), 1); o.gr.push(j); F.discarded(s, i); } for (p = 0; p < 3; p++) s.opp[p].bf.forEach(function (q) { q.dm = 0; }); s.fst = 0; s.oi--; s.act = ME; return;
     }
   };
   var TYPES = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'];

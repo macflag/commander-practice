@@ -11,7 +11,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   // ---- how good a finished trial is: turns until the table is out, lower is better
   /* 60% is the turn the last opponent goes out, 40% the average turn they go out. Life lost counts a little. */
   B.cost = function (s) {
-    if (s.fi) return 10 * (1 - M.F.odds(s)); // when they fight back: 1 is ten games in a hundred
+    if (s.fi) return s.over < 0 ? 10.4 - Math.min(0.4, s.turn * 0.02) : 10 * (1 - M.F.odds(s)); // when they fight back: 1 is ten games in a hundred. If all is lost, later is better
     var P = M.PLAY[s.deck], need = P.need || function (z, o) { return 10 - o.p; }, last = 0, sum = 0, n = s.opp.length, t = M.when(s), left = s.opp.filter(function (o) { return !o.out; }).map(function (o) { return need(s, o); }).sort(function (a, c) { return a - c; });
     s.opp.forEach(function (o) { if (o.out) { sum += o.out; if (o.out > last) last = o.out; } });
     if (left.length && P.est) { last = sum = 0; left.forEach(function () { last = t + P.est(s); }); sum = last * n; }
