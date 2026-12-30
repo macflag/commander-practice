@@ -61,11 +61,11 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     var t = M.clone(s); M.reshuffleUnseen(t, 4242); var w = t.saw; M.apply(t, a);
     return { end: t.saw !== w || !!t.over, win: t.over > 0, t: t };
   }
-  function lines(start) {
+  function lines(start, till) {
     var P = M.PLAY[start.deck], seen = {}, leaves = {}, list = [], root = { s: start, up: null, a: null, d: 0, late: 0 }, q = [root], i = 0;
     seen[key(start)] = root;
     function leaf(node, a, win) { var lk = leafKey(node.s, a); if (!leaves[lk]) { leaves[lk] = { node: node, s: node.s, a: a, key: lk, win: win ? 1 : 0, sum: 0, n: 0 }; list.push(leaves[lk]); } }
-    var cap = M.PLAY[start.deck].nodes || B.NODES; while (i < q.length && i < cap) {
+    var cap = M.PLAY[start.deck].nodes || B.NODES; while (i < q.length && i < cap && !(till && !(i & 7) && Date.now() > till)) {
       var node = q[i++], s = node.s;
       moves(s).forEach(function (a) {
         var r = shows(s, a); if (r.end) { leaf(node, a, r.win); return; }
@@ -85,14 +85,18 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   B.mean = mean;
 
   function size(l) { var a = path(l).acts; return a.length - (a.some(function (x) { return x.t === 'atk'; }) ? 2.5 : 0); } // an attack is free, so prefer showing it
-  /* Compare everything, a few trials each at first, then more for the ones still in the running. */
-  B.analyze = function (start, effort) {
+  /* Compare everything, a few trials each at first, then more for the ones still in the running.
+     ms: about how long it may take, for a screen that waits. Without it the answer is always the same. */
+  B.analyze = function (start, effort, ms) {
     start = M.clone(start); // the caller may go on playing
-    var e = (effort || 1) * (start.fi ? { fynn: 0.5, pantlaza: 0.3, kefnet: 0.35 }[start.deck] : M.PLAY[start.deck].effort || 1), r = lines(start), l = r.list, base = 1000003;
+    var e = (effort || 1) * (start.fi ? { fynn: 0.5, pantlaza: 0.3, kefnet: 0.35 }[start.deck] : M.PLAY[start.deck].effort || 1), t0 = Date.now(), r = lines(start, ms ? t0 + ms * 0.45 : 0), l = r.list, base = 1000003, done = 0, t1 = Date.now();
     var rounds = [[5, 90], [20, 30], [70, 12], [200, 6], [500, 6]];
-    if (l.length > 260) { l.forEach(function (x) { more(x, 1, base); }); l.sort(function (a, b) { return mean(a) - mean(b); }); l = l.slice(0, 260); }
+    function fits(n) { if (!ms || !done) return n; var per = (Date.now() - t1) / done, can = Math.floor((t0 + ms - Date.now()) / Math.max(0.05, per) / l.length); return Math.min(n, l[0].n + Math.max(0, can)); } // how many trials each there is time for
+    function go(n) { l.forEach(function (x) { done += Math.max(0, n - x.n); more(x, n, base); }); }
+    if (ms && l.length > 40 || l.length > 260) { go(1); }
+    if (l.length > 260) { l.sort(function (a, b) { return mean(a) - mean(b); }); l = l.slice(0, 260); }
     for (var i = 0; i < rounds.length && l.length > 1; i++) {
-      var n = Math.max(4, Math.round(rounds[i][0] * e)); l.forEach(function (x) { more(x, n, base); });
+      var n = fits(Math.max(4, Math.round(rounds[i][0] * e))); if (i && n <= l[0].n) break; go(Math.max(n, 2));
       l.sort(function (a, b) { return mean(a) - mean(b); }); l = l.slice(0, rounds[i][1]);
     }
     if (l.length === 1) more(l[0], Math.round(60 * e), base);

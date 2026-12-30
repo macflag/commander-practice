@@ -21,7 +21,7 @@
   var W = null, nid = Date.now() % 1e9, local = {};
   try { W = new Worker('worker.js'); W.onmessage = function (e) { done(e.data); }; W.onerror = function () { W = null; Object.keys(jobs).forEach(function (id) { here(jobs[id].m); }); }; } catch (e) { W = null; }
   function done(d) { var j = jobs[d.id]; if (!j) return; delete jobs[d.id]; j.cb(d.ok || null, d.err); }
-  function here(m) { setTimeout(function () { try { if (m.cmd === 'look') local[m.id] = M.BRAIN.analyze(m.start, 1); else done({ id: m.id, ok: m.cmd === 'hint' ? X.hint(M.BRAIN.analyze(m.start, 1)) : m.cmd === 'hand' ? X.hand(m.s, m.kept) : X.stretch(local[m.id] || M.BRAIN.analyze(m.start, 1), m.you) }); } catch (e) { done({ id: m.id, err: String(e) }); } }, 30); }
+  function here(m) { setTimeout(function () { try { if (m.cmd === 'look') local[m.id] = M.BRAIN.analyze(m.start, 1, m.ms); else done({ id: m.id, ok: m.cmd === 'hint' ? X.hint(M.BRAIN.analyze(m.start, 1)) : m.cmd === 'hand' ? X.hand(m.s, m.kept) : X.stretch(local[m.id] || M.BRAIN.analyze(m.start, 1), m.you) }); } catch (e) { done({ id: m.id, err: String(e) }); } }, 30); }
   function ask(m, cb) { if (cb) jobs[m.id] = { m: m, cb: cb }; if (W) W.postMessage(m); else here(m); }
   // ---- how big the screen is, and how big the cards can be on it
   function big() { return set.scr === 'big' || (set.scr !== 'phone' && Math.min(innerWidth, innerHeight) >= 700); }
@@ -84,7 +84,9 @@
   // ---- playing
   function newGame() { G = { v: 1, s: M.newGame(myDeck(), (Math.random() * 2147483647) | 0, { trouble: set.tr, fight: !set.q }), segs: [], hist: [], hands: [], undo: [], news: [], log: [], tries: 0, gid: gid() }; view = 'hand'; sheet = null; save(); draw(); }
   function seg() { return G.segs[G.segs.length - 1]; }
-  function openSeg() { var g = { id: ++nid, start: plain(G.s), acts: [], states: [], shut: 0, res: null, before: G.news.slice(-3) }; G.segs.push(g); ask({ cmd: 'look', id: g.id, start: g.start }); }
+  function openSeg() { var g = { id: ++nid, start: plain(G.s), acts: [], states: [], shut: 0, res: null, before: G.news.slice(-3) }; G.segs.push(g); ask({ cmd: 'look', id: g.id, start: g.start, ms: patience(G.segs.length) }); }
+  /* How long the coach may think about part n of a turn, in ms: less for later parts, and less when it's still busy with earlier ones. */
+  var busyTill = 0; function patience(n) { var now = Date.now(), lag = Math.max(0, busyTill - now), ms = [6000, 4500, 3000, 2200][n - 1] || 1600; if (lag > 1500) ms = Math.max(1000, ms - lag / 2); busyTill = now + lag + ms; return Math.round(ms); }
   function shut(g) { g.shut = 1; ask({ cmd: 'rate', id: g.id, start: g.start, you: { acts: g.acts, states: g.states } }, function (r, err) { g.res = r || { loss: 0, you: [], best: [], why: [], err: err || 1 }; save(); logTurn(); if (view === 'review') draw(); }); }
   function rec(s, a) { s.log = []; M.apply(s, a); var l = s.log; s.log = null; G.log = G.log.concat(l); G.news = l; }
   /* Cards the player has saved for other people's turns. Their mana is set aside, not locked. */
@@ -322,7 +324,7 @@
     if (!s.turns && !h.n) return o + '<p class="mut">Nothing rated yet. Play a game or rate ten hands first.</p></div>';
     if (s.turns) {
       o += '<div class="rate">' + ring(s.average) + '<div><h2>Your average turn</h2><div class="mut sm">' + many(s.turns, 'turn') + ' rated in ' + many(s.games.filter(function (g) { return g.turns.length; }).length, 'game') + '. ' + s.best + ' were the best play.' + (s.later === null ? '' : ' First half ' + s.earlier + ', second half ' + s.later + '.') + '</div></div></div>';
-      if (s.costs.length) o += '<h3>What costs you the most</h3><ul class="costs">' + s.costs.slice(0, 6).map(function (c) { return '<li><div><b>' + esc(c.label) + '</b><span>' + many(c.n, 'time') + ', ' + (mode ? Math.max(1, Math.round(c.loss * 10)) + ' in 100 games' : (c.loss < 0.1 ? 'under 0.1' : c.loss.toFixed(1)) + ' turns lost</span></div>') + bar(c.loss, top) + (c.last && c.last.why ? '<p class="mut sm">Last: ' + esc(c.last.why) + '</p>' : '') + '</li>'; }).join('') + '</ul>';
+      if (s.costs.length) o += '<h3>What costs you the most</h3><ul class="costs">' + s.costs.slice(0, 6).map(function (c) { return '<li><div><b>' + esc(c.label) + '</b><span>' + many(c.n, 'time') + ', ' + (mode ? 'about ' + many(Math.max(1, Math.round(c.loss * 10)), 'game') + ' in 100' : (c.loss < 0.1 ? 'under 0.1' : c.loss.toFixed(1)) + ' turns lost') + '</span></div>' + bar(c.loss, top) + (c.last && c.last.why ? '<p class="mut sm">Last: ' + esc(c.last.why) + '</p>' : '') + '</li>'; }).join('') + '</ul>';
       else if (s.detailed) o += '<p>No mistakes yet. Keep going.</p>';
       if (s.cards.length) o += '<h3>Cards you overlook</h3><p>' + s.cards.slice(0, 6).map(function (c) { return esc(c.name) + (c.n > 1 ? ' (' + c.n + ')' : ''); }).join(', ') + '</p>';
     }
