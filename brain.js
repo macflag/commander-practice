@@ -105,7 +105,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
      ms: about how long it may take, for a screen that waits. Without it the answer is always the same. */
   B.analyze = function (start, effort, ms) {
     start = M.clone(start); // the caller may go on playing
-    var e = (effort || 1) * (start.fi ? { fynn: 0.5, pantlaza: 0.3, kefnet: 0.35 }[start.deck] : M.PLAY[start.deck].effort || 1), t0 = Date.now(), r = lines(start, ms ? t0 + ms * 0.45 : 0), l = r.list, base = 1000003;
+    var e = (effort || 1) * (start.fi ? { fynn: 0.5, pantlaza: 0.3, kefnet: 0.35, bumble: 0.3 }[start.deck] : M.PLAY[start.deck].effort || 1), t0 = Date.now(), r = lines(start, ms ? t0 + ms * 0.45 : 0), l = r.list, base = 1000003;
     var rounds = [[5, 90], [20, 30], [70, 12], [200, 6], [500, 6]], todo = 0, left = 1e9, i, n;
     if (ms && l.length > 1) { // is there time for all of it?
       var t1 = Date.now(), k = Math.min(l.length, 16), m = l.length, was = 0; for (i = 0; i < k; i++) more(l[Math.floor(i * l.length / k)], 1, base); left = (t0 + ms - Date.now()) / Math.max(0.05, (Date.now() - t1) / k); if (m > 260) { todo += m; m = 260; }

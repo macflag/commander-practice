@@ -26,7 +26,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
   function best(l, f) { var b = null, v = -1e9; for (var i = 0; i < l.length; i++) { var q = f(l[i]); if (q > v) { v = q; b = l[i]; } } return b; }
   F.others = others;
   /* How each of them plays, set by measuring. bold: what they'll risk in an attack. calm: how much danger makes them stay home. */
-  F.T = { bold: [0.8, 0.8, 0.8], swarm: [3.5, 3.5, 3.5], calm: [0.65, 0.65, 0.65], hunt: [0.006, 0.006, 0.006], you: { fynn: 1.6, pantlaza: 1.6, kefnet: 3, bumble: 1.3 } };
+  F.T = { bold: [0.8, 0.8, 0.8], swarm: [3.5, 3.5, 3.5], calm: [0.65, 0.65, 0.65], hunt: [0.006, 0.006, 0.006], you: { fynn: 1.6, pantlaza: 1.6, kefnet: 3, bumble: 1 } };
   M.foeCmd = function (i) { return k(M.FOE_LISTS[i].cmd); };
   var LISTS = [0, 1, 2].map(function (i) { var o = []; M.FOE_LISTS[i].l.forEach(function (x) { if (typeof x === 'string') o.push(k(x)); else for (var j = 0; j < x[1]; j++) o.push(k(x[0])); }); if (o.length !== 99) throw new Error('deck ' + i + ' has ' + o.length); return o; });
   F.LISTS = LISTS;
@@ -255,7 +255,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
       var hold = bl.length; var kill = all - can.map(function (a) { return Math.max(0, M.power(s, a)); }).sort(function (x, y) { return y - x; }).slice(0, hold).reduce(function (x, y) { return x + y; }, 0) >= life; if (kill) { go = can.slice(); e = life + 5; }
       // stay home if an attack back could finish us
       if (!kill && worst >= o.l * F.T.calm[i]) { go.sort(function (x, y) { return M.worthOf(s, y) - M.worthOf(s, x); }); go = go.filter(function (a, q) { return (M.kws(s, a) & 16) || q % 2 === 0 && (M.kws(s, a) & K.FLY); }); e *= 0.5; }
-      if (go.length > budget) go = go.slice(0, budget); if (!go.length) return; var v = e * (1 + Math.min(0.5, threat(s, j) * F.T.hunt[i])) * (0.75 + 0.5 * M.rnd(s)) * (j < 0 ? F.T.you[s.deck] : 1) + (life < 12 ? (12 - life) * 0.4 : 0) - (tax ? go.length * 0.8 : 0); if (!res || v > res.v) res = { v: v, j: j, go: go, tax: tax };
+      if (go.length > budget) go = go.slice(0, budget); if (!go.length) return; var v = e * (1 + Math.min(0.5, threat(s, j) * F.T.hunt[i])) * (0.75 + 0.5 * M.rnd(s)) * (j < 0 ? F.T.you[s.deck] * (s.ez ? 0.6 : 1) : 1) + (life < 12 ? (12 - life) * 0.4 : 0) - (tax ? go.length * 0.8 : 0); if (!res || v > res.v) res = { v: v, j: j, go: go, tax: tax };
     });
     return res && res.v >= 0.9 ? res : null;
   }
@@ -281,7 +281,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
     x.push(L / 40, Math.min(1, L / 12), Math.sqrt(my) / 5, my / 50, myP / 20, fly / 15, Math.min(lands, 8) / 8, Math.min(9, s.hand.length) / 7, other / 12, eng, cmd, hc / 8, n === 1 ? 1 : 0, n === 2 ? 1 : 0, life / 120, pz / 30, pzTop / 10, low / 40, Math.sqrt(all) / 10, top / 60, hit / 40, Math.min(3, hit / (L + 1)), Math.min(3, big / (L + 1)), Math.min(12, s.rd) / 10, est / 10, est ? 1 / est : 0, Math.min(3, myP * 3 / (life + 1)), s.xt ? 1 : 0); return x;
   };
   /* Your chance to win from here, 0 to 1. */
-  F.odds = function (s) { if (s.over > 0) return 1; if (s.over < 0) return 0; var x = F.view(s), w = (M.ODDS || {})[s.deck], z = 0; if (!w) return 0.3; for (var i = 0; i < x.length; i++) z += x[i] * w[i]; return 1 / (1 + Math.exp(-z)); };
+  F.odds = function (s) { if (s.over > 0) return 1; if (s.over < 0) return 0; var x = F.view(s), w = (M.ODDS || {})[s.deck + (s.ez || '')] || (M.ODDS || {})[s.deck], z = 0; if (!w) return 0.3; for (var i = 0; i < x.length; i++) z += x[i] * w[i]; return 1 / (1 + Math.exp(-z)); };
 
   // ---- how they play a turn
   function eot(s) { M.clearEOT(s); M.fallFoes(s); s.fog = 0; s.lt = [0, 0, 0, 0]; s.opp.forEach(function (o) { o.used = []; o.dr = 0; o.fl = 0; }); }

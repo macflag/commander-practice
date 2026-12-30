@@ -168,7 +168,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   /* kept: what the player chose. Hands are always rated with trouble possible: with nobody interfering, almost
      any hand full of cheap creatures looks fine. */
   X.hand = function (s, kept) {
-    var t = M.clone(s); t.tr = 1; var v = B.hand(t, 500), H = M.HANDS[s.deck][s.fi ? 2 : 1], next = H.next[Math.min(3, s.mul)], d = v.mean - next; // d > 0: a new hand is better
+    var t = M.clone(s); t.tr = 1; var v = B.hand(t, 500), H = (M.HANDS[s.deck + (s.ez || '')] || M.HANDS[s.deck])[s.fi ? 2 : 1], next = H.next[Math.min(3, s.mul)], d = v.mean - next; // d > 0: a new hand is better
     var right = d <= 0, close = Math.abs(d) < Math.max(0.15, 2 * v.se), loss = kept === right || close ? 0 : Math.abs(d), better = 0;
     H.q.forEach(function (q) { if (v.mean < q) better++; });
     var inTen = Math.max(0, Math.min(10, Math.round(better / (H.q.length) * 10)));
