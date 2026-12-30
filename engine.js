@@ -570,7 +570,8 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       (a.opts ? a.opts(s, p) : [{}]).forEach(function (o) { out.push(Object.assign({ t: 'ab', p: p.i, a: i }, o)); });
     });
   }
-  M.mustAttack = function (s) { return s.bf.filter(function (p) { return C[p.k].must && canAttack(s, p); }); };
+  /* Nobody is ever forced to pay for an attack, so a creature that has to attack may stay home if every player left costs mana. */
+  M.mustAttack = function (s) { if (s.fi && !s.opp.some(function (o, j) { return !o.out && !M.F.tax(s, j); })) return []; return s.bf.filter(function (p) { return C[p.k].must && canAttack(s, p); }); };
   function handUse(k) { return C[k].dino ? { dino: true, abil: true } : null; } // Secluded Courtyard pays for a Dinosaur's ability from hand too
   function landWays(k) { return C[k].shock ? [{ pay: 1 }, { pay: 0 }] : [{}]; }
   /* Every legal choice right now. Attacks are listed as one entry with the creatures that may attack. */
