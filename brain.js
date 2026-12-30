@@ -30,7 +30,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   function key(s) {
     var late = s.ph !== 'm1' && s.ph !== 'cb' && s.ph !== 'da' && s.ph !== 'bc', raw = s.pend.length || s.atk;
     var bf = s.bf.map(function (p) { return p.k + (p.k !== p.o ? 'o' + p.o : '') + (p.sz ? 'z' + p.sz : '') + (p.st ? 't' + p.st : '') + (p.n ? 'n' + p.n : '') + (p.im && p.im.length ? 'i' + p.im.join('_') : '') + '.' + p.tp + (p.sk ? 's' : '') + (p.c || '') + (p.m ? 'm' + p.m : '') + (p.at ? 'a' + (M.byId(s, p.at) || {}).k : '') + (late ? '' : '.' + p.pw + '.' + p.kw + '.' + p.an) + (raw ? '#' + p.i : ''); }).sort().join(',');
-    return s.ph + s.went + s.ld + s.cz + s.tax + s.rev + '.' + s.once + '.' + s.xt + '.' + s.tide + '.' + s.sc + (s.dr.length ? 'd' : '') + '|' + (s.imp.length ? s.imp.slice().sort().join(',') : '') + (s.fore.length ? 'f' + s.fore.join(';') : '') + '|' + s.life + '|' + s.hand.slice().sort().join(',') + '|' + bf + '|' + s.opp.map(function (o) { return o.out ? 'x' : o.p + '/' + o.l + '/' + o.cr.length + o.ar; }).join(',') + '|' + s.pool.join('') + '|' + s.grave.slice().sort().join(',') + '|' + s.lib.slice(s.lib.length - s.kt).join(',') + '|' + (raw ? JSON.stringify([s.pend, s.atk]) : '');
+    return s.ph + s.went + s.ld + s.cz + s.tax + s.rev + '.' + s.used.map(function (i) { var p = M.byId(s, i); return p ? p.k + 'o' + p.o : 'x'; }).sort().join('_') + '.' + (s.gone.length ? 'g' + s.gone.map(function (p) { return p.k; }).sort().join('_') : '') + (s.oi || '') + '.' + s.xt + '.' + s.tide + '.' + s.sc + (s.dr.length ? 'd' : '') + '|' + (s.imp.length ? s.imp.slice().sort().join(',') : '') + (s.fore.length ? 'f' + s.fore.join(';') : '') + '|' + s.life + '|' + s.hand.slice().sort().join(',') + '|' + bf + '|' + s.opp.map(function (o) { return o.out ? 'x' : o.p + '/' + o.l + '/' + o.cr.length + o.ar; }).join(',') + '|' + s.pool.join('') + '|' + s.grave.slice().sort().join(',') + '|' + s.lib.slice(s.lib.length - s.kt).join(',') + '|' + (raw ? JSON.stringify([s.pend, s.atk]) : '');
   }
   function actKey(a) { return a.t === 'atk' ? 'atk' + JSON.stringify(a.as.slice().sort(function (x, y) { return x[0] - y[0]; })) : JSON.stringify(a); }
   function leafKey(s, a) { return key(s) + '>' + actKey(a); }
@@ -46,7 +46,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
         if (home.length && home.length < a.can.length && s.hand.length) P.splits(s, home).slice(0, 3).forEach(function (as) { out.push({ t: 'atk', as: as }); });
       } else if (P.worthTrying(s, a)) out.push(a);
     });
-    if (s.pend.length && s.pend[0].k === 'find' && out.length > 1) out = out.filter(function (a) { return a.v !== 'none'; });
+    if (s.pend.length && s.pend[0].k === 'find' && out.length > 1 && !s.pend[0].may) out = out.filter(function (a) { return a.v !== 'none'; });
     if (s.pend.length && out.length > 14) { // long lists (tutors): the most useful ones
       var x = P.look(s); out.sort(function (a, b) { return (b.k === undefined ? 0 : P.worth(s, b.k, x)) - (a.k === undefined ? 0 : P.worth(s, a.k, x)); }); out = out.slice(0, 14);
     }

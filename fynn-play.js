@@ -135,10 +135,11 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     if (o.length === 1) return o[0];
     function pick(f) { b = null; bv = -1e9; for (i = 0; i < o.length; i++) { v = f(o[i]); if (v > bv) { bv = v; b = o[i]; } } return b; }
     switch (e.k) {
-      case 'find': return pick(function (a) { if (a.v) return -1; var free = e.to === 'bf', c = C[a.k], y = x; if (e.left > 1) return worth(s, a.k, y); return worth(s, a.k, y) * (free ? 1 : c.c.tot <= x.lands + 1 ? 1 : c.c.tot <= x.lands + 2 ? P.tut : 0.4) + (e.got.length && free && a.k > e.got[0] ? 0 : 0); });
+      case 'find': return pick(function (a) { if (a.v) return e.may && s.kt ? 1e6 : -1; var free = e.to === 'bf', c = C[a.k], y = x; if (e.left > 1) return worth(s, a.k, y); return worth(s, a.k, y) * (free ? 1 : c.c.tot <= x.lands + 1 ? 1 : c.c.tot <= x.lands + 2 ? P.tut : 0.4) + (e.got.length && free && a.k > e.got[0] ? 0 : 0); });
       case 'druid': return x.pz ? o[0] : { t: 'ch', tg: (bestTarget(s, x, function (p) { return ((C[p.k].kw & 2) ? 5 : 1) + (C[p.k].tox ? 0.1 : 0); }) || {}).i };
       case 'rot': return pick(function (a) { var q = s.opp[a.o].p; return q === 0 ? 5 : q; });
       case 'syl1': return o[0];
+      case 'reflex': return pick(function (a) { return a.v ? 0 : a.tg !== undefined ? 5 : -1; });
       case 'syl2':
         var pay8 = s.life >= P.life && s.life > 8; if (pay8) return o[0];
         return pick(function (a) { if (a.b.length !== 2) return -1e8; var h = lands(s); return -keepVal(s, a.b[0], x, h) - keepVal(s, a.b[1], x, h) + (keepVal(s, a.b[1], x, h) > keepVal(s, a.b[0], x, h) ? 0.01 : 0); });
@@ -282,7 +283,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       case 'ab':
         p = M.byId(s, a.p); d = C[p.k];
         if (d.n === 'Radioactive Spider' || d.n === 'Viridian Longbow' && a.a === 0) return false;
-        if (d.n === 'Viridian Longbow') return typeof a.tg === 'number';
+        if (d.n === 'Viridian Longbow') return typeof a.tg === 'number' || a.tg[0] === 'o' && (M.kws(s, M.byId(s, p.at)) & 2);
         if (d.n === 'Swiftfoot Boots') { var t = M.byId(s, a.tg); return s.ph === 'm1' && t.sk && !t.tp && !(M.kws(s, t) & (8 | 512)) && M.power(s, t) > 0 || (s.tr && t.k === FYNN); }
         if (d.n === 'Sword of Truth and Justice') return M.canAttack(s, M.byId(s, a.tg)) && s.ph === 'm1';
         if (d.n === 'Bow of Nylea') return a.mode === 0 && (M.kws(s, M.byId(s, a.tg)) & 2);

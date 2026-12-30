@@ -13,7 +13,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.CORE))
     x.L = Math.min(6, Math.max(0.5, x.need / (x.pw + P.base))); return x;
   }
   function vl(x) { return Math.max(0.25, x.L - 1); }
-  function disc(s, x, t) { return x.pan && !(s.once & 1) ? P.disc * Math.min(t, 9) * vl(x) * 1.3 : 0; }
+  function disc(s, x, t) { return x.pan && M.canDiscover(s) ? P.disc * Math.min(t, 9) * vl(x) * 1.3 : 0; }
   var V = {}; function val(n, f) { V[k(n)] = f; }
   C.forEach(function (d) { if ((d.ty & 2) && !d.tok) V[d.k] = function (s, x) { var fast = (d.kw & 8) || (d.dino && x.haste), can = !(d.cant && d.cant(s)), v = (can ? d.p : d.p * 0.45) * (fast && can ? x.L * P.haste : vl(x)); return v + (d.dino ? disc(s, x, d.t) : 0) + (x.up && d.p >= 4 ? P.card : 0); }; });
   function plus(n, f) { var b = V[k(n)]; val(n, function (s, x) { return b(s, x) + f(s, x); }); }
@@ -51,9 +51,9 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.CORE))
   function answer(s, x) {
     var e = s.pend[0], o = M.choices(s, e); if (o.length === 1) return o[0];
     switch (e.k) {
-      case 'find': return pick(o, function (a) { return a.v ? -99 : (C[a.k].ty & 1) ? landVal(s, a.k, x, a) + (e.to === 'split' && e.got.length ? 0 : 0) : worth(s, a.k, x); });
+      case 'find': return pick(o, function (a) { return a.v ? (e.may && s.kt ? 1e6 : -99) : (C[a.k].ty & 1) ? landVal(s, a.k, x, a) + (e.to === 'split' && e.got.length ? 0 : 0) : worth(s, a.k, x); });
       case 'pant': var t = M.PEND.pant.x(s, e), more = s.ph !== 'ot' && s.hand.some(function (c) { return C[c].dino && C[c].t > t + 1 && M.canPay(s, M.castCost(s, c, 'h'), 0, 0, C[c]); }); return o[t >= 3 && !more || t >= 5 ? 0 : (t >= 2 && !more) || s.ph === 'ot' ? 0 : 1];
-      case 'offer': return pick(o, function (a) { var c = e.card, d = C[c]; if (a.v === 'no') return e.els === 'hand' ? (d.saves ? 5 : 2) : 0; if (d.ty & 2) return 50; if (d.saves) return c === k('Akroma\'s Will') && s.ph === 'm1' && x.can * 2 >= x.need * 0.8 ? 9 : -5; if (d.n === 'Swords to Plowshares' || d.n === 'Path to Exile') return -5; if (c === k('Return of the Wildspeaker')) return a.mode === 0 ? x.big * 2 : -1; if (c === k('Chandra\'s Ignition')) { var p = M.byId(s, a.tg); return worth(s, c, x) * (M.power(s, p) / Math.max(1, x.big)); } if (c === k('Blasphemous Act')) return worth(s, c, x); return 10; });
+      case 'offer': return pick(o, function (a) { var c = e.card, d = C[c]; if (a.v === 'no') return e.els === 'hand' ? (d.saves ? 5 : 2) : 0; if (d.ty & 2) return 50; if (d.saves) return c === k('Akroma\'s Will') && s.ph === 'm1' && x.can * 2 >= x.need * 0.8 ? 9 + (a.mode === 2 ? 1 : 0) : -5; if (d.n === 'Swords to Plowshares' || d.n === 'Path to Exile') return -5; if (c === k('Return of the Wildspeaker')) return a.mode === 0 ? x.big * 2 : -1; if (c === k('Chandra\'s Ignition')) { var p = M.byId(s, a.tg); return worth(s, c, x) * (M.power(s, p) / Math.max(1, x.big)); } if (c === k('Blasphemous Act')) return worth(s, c, x); return 10; });
       case 'fight': return o[x.dn && o.length > 1 ? 0 : o.length - 1]; case 'burn': return pick(o, function (a) { var l = s.opp[a.o].l; return l <= e.n ? 100 + l : 50 - l; });
       case 'imit': return pick(o, function (a) { if (a.v) return 3; var p = M.byId(s, a.tg); return C[p.k].p === undefined ? 0 : (p.sz || C[p.k].p) + (C[p.k].cant && C[p.k].cant(s, p) ? -1 : 0); });
       case 'stamp': return o[0]; case 'kogla': return s.ph === 'm1' ? o[0] : o[o.length - 1]; case 'frill': return o[0]; case 'riot': return s.ph === 'm1' || s.ph === 'bc' ? o[0] : o[1];
@@ -66,7 +66,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.CORE))
   function respond(s, x, e, o) {
     if (e.ev !== 'wrath') { var aim = M.byId(s, e.tg); if (!aim || M.hexed(s, aim)) return o[0]; } else if (M.myCreatures(s).every(function (p) { return M.kws(s, p) & KW.IND; })) return o[0];
     var worthy = e.ev === 'wrath' ? x.pw >= 6 : C[M.byId(s, e.tg).k].c.tot >= 4 && x.lands > 4; if (!worthy) return o[0];
-    return pick(o, function (a) { if (a.v) return 0; var d = C[a.act.k]; if (a.act.t !== 'cast' || !d.saves) return -1; if (d.n === 'Akroma\'s Will' && a.act.mode === 0) return -1; return 10 - d.c.tot; });
+    return pick(o, function (a) { if (a.v) return 0; var d = C[a.act.k]; if (a.act.k === WILD && e.ev === 'wrath' && !a.act.mode && a.act.t === 'cast') return 3; if (a.act.t !== 'cast' || !d.saves) return -1; if (d.n === 'Akroma\'s Will' && a.act.mode === 0) return -1; return 10 - d.c.tot; });
   }
 
   // ---- one step of a turn
@@ -89,11 +89,11 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.CORE))
     var mana = M.manaLeft(s), items = [], hand = M.uniq(s.hand), free = null;
     function add(c, f) {
       var d = C[c]; if (d.ty & 1) return; if (d.saves && c !== AK) return; var cost = M.castCost(s, c, f), a = { t: 'cast', k: c, f: f }, v = worth(s, c, x); if (v < 0.5) return; if (cost.tot > mana) return;
-      if (c === AK) { if (!main1 || x.can * 2 < x.need) return; a.mode = x.pan ? 2 : 0; v += 60; } if (c === IGN) { var b = null; M.myCreatures(s).forEach(function (p) { if (!b || M.power(s, p) > M.power(s, b)) b = p; }); if (!b || v < 8) return; a.tg = b.i; } if (c === WILD) { if (x.big < 3) return; a.mode = 0; } if (c === TOP && x.lands + x.ramp < 3 && s.turn > 1) v *= 0.6;
+      if (c === AK) { if (!main1 || x.can * 2 < x.need) return; a.mode = M.hasCmd(s) ? 2 : 0; v += 60; } if (c === IGN) { var b = null; M.myCreatures(s).forEach(function (p) { if (M.canAim(s, p) && (!b || M.power(s, p) > M.power(s, b))) b = p; }); if (!b || v < 8) return; a.tg = b.i; } if (c === WILD) { if (x.big < 3) return; a.mode = 0; } if (c === TOP && x.lands + x.ramp < 3 && s.turn > 1) v *= 0.6;
       if (!M.canPay(s, cost, 0, 0, d)) return; var it = { a: a, c: cost.tot, v: v + (f === 'e' ? 6 : 0), o: c === AK ? -9 : c === WILD || c === IGN || c === ACT ? 3 : ORDER[c] || (d.dino ? 20 + d.t * (x.pan ? 1 : 0.2) : 10) }; if (cost.tot === 0) { if (!free || it.o > free.o) free = it; } items.push(it);
     }
     hand.forEach(function (c) { add(c, 'h'); }); M.uniq(s.imp).forEach(function (c) { add(c, 'e'); }); if (s.cz) add(PAN, 'c');
-    s.bf.forEach(function (p) { if (p.k === TOP && !p.tp && s.kt < 1 && s.lib.length > 3) items.push({ a: { t: 'ab', p: p.i, a: 0 }, c: 1, v: 1.2, o: x.pan && !(s.once & 1) && x.hd ? 45 : -3 }); });
+    s.bf.forEach(function (p) { if (p.k === TOP && !p.tp && s.kt < 1 && s.lib.length > 3) items.push({ a: { t: 'ab', p: p.i, a: 0 }, c: 1, v: 1.2, o: x.pan && M.canDiscover(s) && x.hd ? 45 : -3 }); });
     if (!items.length) return null; if (free) return free.a;
     var hold = 0; if (s.tr && s.rd >= 2 && x.pw >= 8) hand.forEach(function (c) { if (C[c].saves) { var h = C[c].c.tot; if (!hold || h < hold) hold = h; } });
     var pk = X.best(items, mana); if (hold && mana >= hold) { var hk = X.best(items, mana - hold); if (hk.v + P.hold >= pk.v) pk = hk; }
