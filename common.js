@@ -4,7 +4,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
 (function (M) {
   var C = M.CARDS, K = M.KW, add = M.add;
   function sub(n) { return function (d) { return (d.ty & 1) && d.sub.indexOf(n) >= 0; }; }
-  var FILT = M.FILT = { creature: function (d) { return d.ty & 2; }, basic: function (d) { return d.basic; }, forest: sub('Forest'), heath: function (d) { return sub('Forest')(d) || sub('Plains')(d); }, island: sub('Island'), artifact: function (d) { return d.ty & 4; }, artifact2: function (d) { return (d.ty & 4) && d.c.tot === 2; }, mv2: function (d) { return !(d.ty & 1) && d.c.tot === 2; }, spell: function (d) { return d.ty & 48; }, sorcery: function (d) { return d.ty & 32; }, bluinst: function (d) { return (d.ty & 16) && (d.col & 2); }, farseek: function (d) { return sub('Plains')(d) || sub('Mountain')(d); } };
+  var FILT = M.FILT = { creature: function (d) { return d.ty & 2; }, basic: function (d) { return d.basic; }, forest: sub('Forest'), heath: function (d) { return sub('Forest')(d) || sub('Plains')(d); }, island: sub('Island'), artifact: function (d) { return d.ty & 4; }, artifact2: function (d) { return (d.ty & 4) && d.c.tot === 2; }, mv2: function (d) { return !(d.ty & 1) && d.c.tot === 2; }, spell: function (d) { return d.ty & 48; }, sorcery: function (d) { return d.ty & 32; }, bluinst: function (d) { return (d.ty & 16) && (d.col & 2); }, farseek: function (d) { return sub('Plains')(d) || sub('Island')(d) || sub('Swamp')(d) || sub('Mountain')(d); } };
 
   /* Search your library. to: top, hand, bf (play), bft (play, tapped), split (first tapped into play, second to hand).
      auto: no need to ask when there is only one kind to find. any: the same name may be taken twice. */
