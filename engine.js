@@ -521,7 +521,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
         emptyPool(s); if (s.imp && s.imp.length) { s.exile = s.exile.concat(s.imp); s.imp = []; }
         if (s.xt > 0) { s.xt--; s.xn = (s.xn | 0) + 1; s.ph = 'xt'; if (s.fast && M.loop && M.loop(s)) win(s, ''); } else { s.xn = 0; s.ph = 'ot'; s.rd++; s.oi = 3; }
       }
-      else if (s.ph === 'ot' && s.oi > 0) { if (s.fi) { if (s.fst === 0) s.saw++; M.F.step(s); } else theirTurn(s); }
+      else if (s.ph === 'ot' && s.oi > 0) { if (s.fi) { s.saw++; M.F.step(s); } else theirTurn(s); }
       else break;
     }
     // Elven Chorus: you always know your top card
@@ -676,7 +676,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     say(s, 'You cast ' + (copy ? 'a copy of ' : '') + d.n + (p ? ' on ' + C[p.k].n : '') + (a.x ? ', X is ' + a.x : '') + '.');
     s.bf.slice().forEach(function (w) { var x = C[w.k]; if (s.bf.indexOf(w) < 0) return; if ((d.ty & 2) && x.onCastC) x.onCastC(s, w); if (x.onCast) x.onCast(s, w, k, a); });
     if (p) aimed(s, p);
-    var e = { k: 'spell', c: k, a: a, f: f, copy: copy ? 1 : 0 }, ct = s.fi && !(s.pend[0] && s.pend[0].k === 'respond') ? M.F.counter(s, k, a) : null;
+    var e = { k: 'spell', c: k, a: a, f: f, copy: copy ? 1 : 0 }, ct = s.fi && !(s.pend[0] && s.pend[0].k === 'respond') ? M.F.counter(s, k, a) : null; if (s.fi && !ct && M.F.mayCounter(s, k, a)) s.saw++; // that nobody stopped it is news too
     if (ct) { e.id = s.nid++; var ox = s.opp[ct[0]], cc = C[ct[1]]; M.F.api.pay(s, ct[0], cc.c); ox.hand.splice(ox.hand.indexOf(ct[1]), 1); ox.gr.push(ct[1]); say(s, M.OPP[ct[0]] + ' casts ' + cc.n + ' on your ' + d.n + '.'); s.saw++; s.pend.push({ k: 'respond', ev: 'ctr', sp: cc.sp, who: ct[0], hits: e.id }); }
     if ((d.ty & 48) && M.PEND.stack && M.PEND.stack.want(s, e)) { s.pend.push({ k: 'stack', e: e }); return; }
     if (s.pend.length) s.pend.push(e); else finishSpell(s, k, a, f, copy);

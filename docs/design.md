@@ -27,10 +27,14 @@ they are in danger, and block to win a fight or to stay alive. Ann holds up mana
   knows what they hold.
 - *The coach* plays two more of your turns in each trial and then judges the position. `F.view` lists what matters and `odds.js`
   holds the weights, learned from about 170,000 finished games. A loss of 1 is ten games in a hundred.
+  On the same 180 deals, following it won 125 games and the ordinary automatic player won 46.
 - *Strength.* An ordinary automatic player wins 26 games in 100 with Fynn, 25 with Pantlaza and 36 with Kefnet (22 to 29
   when one move in twenty is random). An even table of four gives 25. `F.T.you` sets how much they aim at you, per deck. That is the place to add difficulty levels.
 - *Time.* The worker gives each look a few seconds (`patience` in `app.js`): most for the first part of a turn, less for later
-  ones. Without a time limit the answer is always the same, which the tests rely on.
+  ones. When there are more lines than time, `hurry` in `brain.js`
+  drops two thirds of them each round. Without a time limit the answer is always the same, which the tests rely on.
+- *News.* A planned line stops at anything the player can't foresee, counted in `s.saw`: a new card, each step of an
+  opponent's turn, and every spell that somebody could stop, whether they do or not.
 - *Results* from the two kinds are kept apart on the habits page.
 
 *Quiet*. Three who do nothing. They build a plain board on a fixed schedule so that cards have targets. "Trouble"

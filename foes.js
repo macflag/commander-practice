@@ -100,7 +100,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
   F.save = function (s, l) {
     for (var i = 0; i < 3; i++) { var o = s.opp[i], v = 0; if (o.out) continue; l.forEach(function (p) { if (own(p) === i) v += M.worthOf(s, p); }); if (v < 9 || l.length < 2) continue; var q = has(s, i, SELF);
       if (q) { M.leaveFoe(s, q, 'grave'); l.splice(l.indexOf(q) < 0 ? l.length : l.indexOf(q), 1); if (s.log) say(s, M.OPP[i] + ' sacrifices Selfless Spirit, so nothing else dies.'); crs(s, i).forEach(function (p) { p.kw |= K.IND; }); }
-      else if (o.hand.indexOf(HEROIC) >= 0 && canPay(s, i, C[HEROIC].c)) { pay(s, i, C[HEROIC].c); o.hand.splice(o.hand.indexOf(HEROIC), 1); o.gr.push(HEROIC); if (s.log) say(s, M.OPP[i] + ' answers with Heroic Intervention.'); o.bf.forEach(function (p) { p.kw |= K.IND | K.HEX; }); } }
+      else if (canPay(s, i, C[HEROIC].c) && o.hand.length && o.hand.concat(o.lib).indexOf(HEROIC) >= 0) { s.saw++; if (o.hand.indexOf(HEROIC) < 0) continue; pay(s, i, C[HEROIC].c); o.hand.splice(o.hand.indexOf(HEROIC), 1); o.gr.push(HEROIC); if (s.log) say(s, M.OPP[i] + ' answers with Heroic Intervention.'); o.bf.forEach(function (p) { p.kw |= K.IND | K.HEX; }); } }
   };
   var SELF = k('Selfless Spirit'), HEROIC = k('Heroic Intervention');
 
@@ -165,8 +165,11 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
     M.killFoes(s, all, 'destroy'); mine.forEach(function (p) { if (s.bf.indexOf(p) >= 0) M.destroy(s, p); });
   };
   /* Would they stop this spell of yours? Returns [player, card] or null. */
+  /* Could anybody stop it, as far as you can tell? */
+  F.mayCounter = function (s, c, x) { if (s.pend[0] && s.pend[0].k === 'respond' || !stoppable(s, c, x)) return false; var d = C[c]; return s.opp.some(function (o, i) { return !o.out && o.hand.length > 0 && o.hand.concat(o.lib).some(function (q) { var f = C[q].fx; return f && f.stops && !(f.stops === 2 && (d.ty & 2)) && canPay(s, i, C[q].c); }); }); };
+  function stoppable(s, c, x) { var d = C[c]; if (d.nocounter || ((d.ty & 2) && s.bf.some(function (p) { return C[p.k].riot; }))) return 0; var v = d.turns ? 9 : d.c.tot + (d.engine ? 2 : 0) + ((x && x.x) | 0) + (c === M.DECKS[s.deck].cmd ? 2 : 0); return v < 4 ? 0 : v; }
   F.counter = function (s, c, x) {
-    var d = C[c]; if (d.nocounter || ((d.ty & 2) && s.bf.some(function (p) { return C[p.k].riot; }))) return null; var v = d.turns ? 9 : d.c.tot + (d.engine ? 2 : 0) + ((x && x.x) | 0) + (c === M.DECKS[s.deck].cmd ? 2 : 0); if (v < 4) return null;
+    var d = C[c], v = stoppable(s, c, x); if (!v) return null;
     for (var i = 0; i < 3; i++) { var o = s.opp[i]; if (o.out) continue; for (var j = 0; j < o.hand.length; j++) { var q = o.hand[j], f = C[q].fx; if (!f || !f.stops || (f.stops === 2 && (d.ty & 2)) || !canPay(s, i, C[q].c)) continue; if (v >= 5 || M.rnd(s) < 0.35) return [i, q]; } } return null;
   };
 

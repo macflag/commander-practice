@@ -64,7 +64,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   function lines(start, till) {
     var P = M.PLAY[start.deck], seen = {}, leaves = {}, list = [], root = { s: start, up: null, a: null, d: 0, late: 0 }, q = [root], i = 0;
     seen[key(start)] = root;
-    function leaf(node, a, win) { var lk = leafKey(node.s, a); if (!leaves[lk]) { leaves[lk] = { node: node, s: node.s, a: a, key: lk, win: win ? 1 : 0, sum: 0, n: 0 }; list.push(leaves[lk]); } }
+    function leaf(node, a, win) { var lk = leafKey(node.s, a); if (!leaves[lk]) { leaves[lk] = { node: node, s: node.s, a: a, key: lk, win: win ? 1 : 0, sum: 0, n: 0 }; list.push(leaves[lk]); } return leaves[lk]; }
     var cap = M.PLAY[start.deck].nodes || B.NODES; while (i < q.length && i < cap && !(till && !(i & 7) && Date.now() > till)) {
       var node = q[i++], s = node.s;
       moves(s).forEach(function (a) {
@@ -75,30 +75,42 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       });
     }
     // the quick player's own line is always in the list
-    var g = root; for (var n = 0; n < 300; n++) { var a = P.step(g.s), r = shows(g.s, a); if (r.end || n === 299) { leaf(g, a, r.win); break; } g = seen[key(r.t)] || { s: r.t, up: g, a: a, d: g.d + 1, late: 0 }; }
-    return { list: list, nodes: i, cut: q.length > i };
+    var own = null, g = root; for (var n = 0; n < 300; n++) { var a = P.step(g.s), r = shows(g.s, a); if (r.end || n === 299) { own = leaf(g, a, r.win); break; } g = seen[key(r.t)] || { s: r.t, up: g, a: a, d: g.d + 1, late: 0 }; }
+    return { list: list, nodes: i, cut: q.length > i, own: own };
   }
   function path(leaf) { var o = [leaf.a], n = leaf.node, st = [leaf.s]; while (n && n.a) { o.unshift(n.a); n = n.up; st.unshift(n.s); } return { acts: o, states: st }; }
 
   function more(leaf, upto, base) { while (leaf.n < upto) { leaf.vals = leaf.vals || []; var v = B.trial(leaf.s, leaf.a, base + leaf.n * 7919); leaf.vals.push(v); leaf.sum += v; leaf.n++; } return leaf; }
+  /* Up to n trials for each line, a layer at a time, so everybody has the same number when time runs out. False: it ran out. */
+  function fill(l, n, base, till) { var c = l.reduce(function (m, x) { return Math.min(m, x.n); }, 1e9), step = till ? Math.max(1, Math.ceil((n - c) / 8)) : n; while (c < n) { c = Math.min(n, c + step); for (var i = 0; i < l.length; i++) more(l[i], c, base); if (till && Date.now() > till) return false; } return true; }
   function mean(l) { return l.sum / l.n; }
   B.mean = mean;
 
+  function byMean(a, b) { return mean(a) - mean(b); }
+  /* Too many lines for the time there is. Four rounds, each with a quarter of it and a third of the lines of the round before. left: trials there is time for. */
+  function hurry(l, left, base, own, till) {
+    var most = Math.max(12, Math.floor(left * 0.3)), n = 1, i; if (l.length > most) { // start with the ones whose position looks best; the quick player's own line always stays in
+      l.forEach(function (x, j) { if (x.s.guess === undefined) x.s.guess = B.cost(x.s); x.rank = x.s.guess + j * 1e-7; }); l = l.slice().sort(function (a, b) { return a.rank - b.rank; }).slice(0, most); if (l.indexOf(own) < 0) l.push(own);
+    }
+    l.forEach(function (x) { more(x, 1, base); });
+    for (i = 0; i < 3 && l.length > 1; i++) { l.sort(byMean); var keep = l.slice(0, Math.max(5, Math.ceil(l.length / 3))); if (keep.indexOf(own) < 0 && i < 2) keep.push(own); l = keep; n += Math.max(2, Math.floor(left * 0.233 / l.length)); if (!fill(l, n, base, till)) break; }
+    return l.sort(byMean);
+  }
   function size(l) { var a = path(l).acts; return a.length - (a.some(function (x) { return x.t === 'atk'; }) ? 2.5 : 0); } // an attack is free, so prefer showing it
   /* Compare everything, a few trials each at first, then more for the ones still in the running.
      ms: about how long it may take, for a screen that waits. Without it the answer is always the same. */
   B.analyze = function (start, effort, ms) {
     start = M.clone(start); // the caller may go on playing
-    var e = (effort || 1) * (start.fi ? { fynn: 0.5, pantlaza: 0.3, kefnet: 0.35 }[start.deck] : M.PLAY[start.deck].effort || 1), t0 = Date.now(), r = lines(start, ms ? t0 + ms * 0.45 : 0), l = r.list, base = 1000003, done = 0, t1 = Date.now();
-    var rounds = [[5, 90], [20, 30], [70, 12], [200, 6], [500, 6]];
-    function fits(n) { if (!ms || !done) return n; var per = (Date.now() - t1) / done, can = Math.floor((t0 + ms - Date.now()) / Math.max(0.05, per) / l.length); return Math.min(n, l[0].n + Math.max(0, can)); } // how many trials each there is time for
-    function go(n) { l.forEach(function (x) { done += Math.max(0, n - x.n); more(x, n, base); }); }
-    if (ms && l.length > 40 || l.length > 260) { go(1); }
-    if (l.length > 260) { l.sort(function (a, b) { return mean(a) - mean(b); }); l = l.slice(0, 260); }
-    for (var i = 0; i < rounds.length && l.length > 1; i++) {
-      var n = fits(Math.max(4, Math.round(rounds[i][0] * e))); if (i && n <= l[0].n) break; go(Math.max(n, 2));
-      l.sort(function (a, b) { return mean(a) - mean(b); }); l = l.slice(0, rounds[i][1]);
+    var e = (effort || 1) * (start.fi ? { fynn: 0.5, pantlaza: 0.3, kefnet: 0.35 }[start.deck] : M.PLAY[start.deck].effort || 1), t0 = Date.now(), r = lines(start, ms ? t0 + ms * 0.45 : 0), l = r.list, base = 1000003;
+    var rounds = [[5, 90], [20, 30], [70, 12], [200, 6], [500, 6]], todo = 0, left = 1e9, i, n;
+    if (ms && l.length > 1) { // is there time for all of it?
+      var t1 = Date.now(), k = Math.min(l.length, 16), m = l.length, was = 0; for (i = 0; i < k; i++) more(l[Math.floor(i * l.length / k)], 1, base); left = (t0 + ms - Date.now()) / Math.max(0.05, (Date.now() - t1) / k); if (m > 260) { todo += m; m = 260; }
+      rounds.forEach(function (x) { n = Math.max(4, Math.round(x[0] * e)); todo += m * Math.max(0, n - was); was = Math.max(was, n); m = Math.min(m, x[1]); });
     }
+    if (todo <= left) {
+      if (l.length > 260) { fill(l, 1, base); l.sort(byMean); l = l.slice(0, 260); }
+      for (i = 0; i < rounds.length && l.length > 1; i++) { n = Math.max(4, Math.round(rounds[i][0] * e)); var ok = fill(l, n, base, ms ? t0 + ms : 0); l.sort(byMean); if (!ok) break; l = l.slice(0, rounds[i][1]); }
+    } else l = hurry(l, left, base, r.own, t0 + ms);
     if (l.length === 1) more(l[0], Math.round(60 * e), base);
     // of the ones that are as good as each other, show the one that wins now, then the simplest
     var top = l[0]; l.forEach(function (x) { if (x.n === top.n && mean(x) - mean(l[0]) < 0.015 && (x.win > top.win || (x.win === top.win && size(x) < size(top)))) top = x; });

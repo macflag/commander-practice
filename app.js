@@ -86,7 +86,7 @@
   function seg() { return G.segs[G.segs.length - 1]; }
   function openSeg() { var g = { id: ++nid, start: plain(G.s), acts: [], states: [], shut: 0, res: null, before: G.news.slice(-3) }; G.segs.push(g); ask({ cmd: 'look', id: g.id, start: g.start, ms: patience(G.segs.length) }); }
   /* How long the coach may think about part n of a turn, in ms: less for later parts, and less when it's still busy with earlier ones. */
-  var busyTill = 0; function patience(n) { var now = Date.now(), lag = Math.max(0, busyTill - now), ms = [6000, 4500, 3000, 2200][n - 1] || 1600; if (lag > 1500) ms = Math.max(1000, ms - lag / 2); busyTill = now + lag + ms; return Math.round(ms); }
+  var busyTill = 0; function patience(n) { var now = Date.now(), lag = Math.max(0, busyTill - now), ms = [9000, 5000, 3000, 2200][n - 1] || 1600; if (lag > 1500) ms = Math.max(1000, ms - lag / 2); busyTill = now + lag + ms; return Math.round(ms); }
   function shut(g) { g.shut = 1; ask({ cmd: 'rate', id: g.id, start: g.start, you: { acts: g.acts, states: g.states } }, function (r, err) { g.res = r || { loss: 0, you: [], best: [], why: [], err: err || 1 }; save(); logTurn(); if (view === 'review') draw(); }); }
   function rec(s, a) { s.log = []; M.apply(s, a); var l = s.log; s.log = null; G.log = G.log.concat(l); G.news = l; }
   /* Cards the player has saved for other people's turns. Their mana is set aside, not locked. */
