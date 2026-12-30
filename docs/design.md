@@ -20,17 +20,27 @@ adds removal (22% a round with everyone in) or a board clear (10%) from round th
 spells (`SPELLS` in `engine.js`), each used once a game, and a player who is out casts nothing. Opening hands are always rated with trouble
 possible: with nobody interfering, almost any hand of cheap creatures looks fine.
 
+**Card rules.** Every card was checked against its printed text and official rulings. `tests/interactions.test.js` holds the odd
+cases, `tests/triggers.test.js` every way to cast or enter against every card that watches for it, and `tests/games.js` what has
+to be true after every move of thousands of random games. Each opponent's turn is a turn of its own for cards that count
+"each turn". State that belongs to one permanent (Pantlaza's yes, Curator's second discover) is kept by its number in `s.used`.
+
 **Simplifications, on purpose**
 - Nobody blocks, attacks or answers. Cards for getting past blockers or stopping attacks do nothing.
-- Proliferate always picks everything worth picking.
+- Proliferate always picks everything worth picking. Sword of Truth and Justice puts its counter on an infect creature if you
+  have one, or else on the one wearing it. Which of an opponent's plain creatures is hit is picked for you.
 - Vorinclex doubles Fynn's two poison. No official ruling confirms it.
-- Pantlaza: lands that name a type always name Dinosaur. A spell taken from an opponent is a plain 3/3. Runic Armasaur draws
-  every second round. Bronzebeak Foragers' second ability and Etali's life payment are left out.
-- Kefnet: other people's turns are one turn, so one "first card" for Kefnet instead of three. Rhystic Study and Mystic Remora
-  each draw one card a round. Opponents vote for money on Expropriate. Prismatic Lens can't turn mana blue.
-- Legolas's Quick Reflexes never deals its damage. Bow of Nylea has no "2 damage to a flier" choice.
-- Other players' turns are one stop, just before your next turn. Flash cards and instants can be saved for it, which sets
-  their mana aside.
+- You can act once during the others' turns: in the last one, just before your next turn, or when a spell is aimed at you. An
+  extra turn won in someone's turn comes after your next one.
+- Rhystic Study and Mystic Remora each draw one card a round, in different players' turns. Runic Armasaur draws every second
+  round. Each opponent casts one spell a round for Lurking Predators.
+- Artifact removal only ever aims at Scroll Rack, Panoptic Mirror and Isochron Scepter.
+- Pantlaza: lands that name a type always name Dinosaur. A spell taken from an opponent is a plain 3/3. Bronzebeak Foragers'
+  second ability is left out. Earthshaker Dreadmaw always counts after Pantlaza's free card.
+- Kefnet: opponents vote for money on Expropriate. Prismatic Lens can't turn mana blue. Jace's last ability is left out, and his
+  +2 only looks at your own library. You can only stop opponents' spells, and Narset's Reversal answers your own spell only if
+  it gives an extra turn or costs five or more. Returning your own cards offers the ones that do something when they come back.
+- Bow of Nylea has no "2 damage to a flier" choice.
 - Pump effects during an attack happen before attackers are named, except Wasteland Viper from hand.
 
 **Card sizes.** `fit()` in `app.js` picks the largest cards that keep the whole hand and table in view, after every change.

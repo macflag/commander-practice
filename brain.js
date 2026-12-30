@@ -55,23 +55,23 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   function shows(s, a) { // does this action show the player something new, or end the turn?
     if (a.t === 'end' || a.t === 'next') return { end: true };
     var t = M.clone(s); M.reshuffleUnseen(t, 4242); var w = t.saw; M.apply(t, a);
-    return { end: t.saw !== w || !!t.over, t: t };
+    return { end: t.saw !== w || !!t.over, win: t.over > 0, t: t };
   }
   function lines(start) {
     var P = M.PLAY[start.deck], seen = {}, leaves = {}, list = [], root = { s: start, up: null, a: null, d: 0, late: 0 }, q = [root], i = 0;
     seen[key(start)] = root;
-    function leaf(node, a) { var lk = leafKey(node.s, a); if (!leaves[lk]) { leaves[lk] = { node: node, s: node.s, a: a, key: lk, sum: 0, n: 0 }; list.push(leaves[lk]); } }
+    function leaf(node, a, win) { var lk = leafKey(node.s, a); if (!leaves[lk]) { leaves[lk] = { node: node, s: node.s, a: a, key: lk, win: win ? 1 : 0, sum: 0, n: 0 }; list.push(leaves[lk]); } }
     var cap = M.PLAY[start.deck].nodes || B.NODES; while (i < q.length && i < cap) {
       var node = q[i++], s = node.s;
       moves(s).forEach(function (a) {
-        var r = shows(s, a); if (r.end) { leaf(node, a); return; }
+        var r = shows(s, a); if (r.end) { leaf(node, a, r.win); return; }
         var kk = key(r.t), late = node.late + (a.t === 'cast' && s.ph === 'm2' && !(M.DECKS[s.deck].goal !== 'poison') ? 1 : 0), old = seen[kk];
         if (old) { if (old.d === node.d + 1 && late > old.late) { old.up = node; old.a = a; old.late = late; } return; } // same result: show creatures cast after the attack
         var nn = seen[kk] = { s: r.t, up: node, a: a, d: node.d + 1, late: late }; q.push(nn);
       });
     }
     // the quick player's own line is always in the list
-    var g = root; for (var n = 0; n < 60; n++) { var a = P.step(g.s), r = shows(g.s, a); if (r.end) { leaf(g, a); break; } g = seen[key(r.t)] || { s: r.t, up: g, a: a, d: g.d + 1, late: 0 }; }
+    var g = root; for (var n = 0; n < 300; n++) { var a = P.step(g.s), r = shows(g.s, a); if (r.end || n === 299) { leaf(g, a, r.win); break; } g = seen[key(r.t)] || { s: r.t, up: g, a: a, d: g.d + 1, late: 0 }; }
     return { list: list, nodes: i, cut: q.length > i };
   }
   function path(leaf) { var o = [leaf.a], n = leaf.node, st = [leaf.s]; while (n && n.a) { o.unshift(n.a); n = n.up; st.unshift(n.s); } return { acts: o, states: st }; }
@@ -92,8 +92,8 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       l.sort(function (a, b) { return mean(a) - mean(b); }); l = l.slice(0, rounds[i][1]);
     }
     if (l.length === 1) more(l[0], Math.round(60 * e), base);
-    // of the ones that are as good as each other, show the simplest
-    var top = l[0]; l.forEach(function (x) { if (x.n === top.n && mean(x) - mean(l[0]) < 0.015 && size(x) < size(top)) top = x; });
+    // of the ones that are as good as each other, show the one that wins now, then the simplest
+    var top = l[0]; l.forEach(function (x) { if (x.n === top.n && mean(x) - mean(l[0]) < 0.015 && (x.win > top.win || (x.win === top.win && size(x) < size(top)))) top = x; });
     return { start: start, best: top, kept: l, all: r.list, count: r.list.length, nodes: r.nodes, cut: r.cut, base: base };
   };
   /* How much slower is what the player did? s is the position just before their last action a. */

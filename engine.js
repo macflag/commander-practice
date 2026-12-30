@@ -629,7 +629,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       case 'keep': return 'Keep'; case 'mull': return 'New hand';
       case 'land': return 'Play ' + C[a.k].n + (a.pay ? ', pay 2 life' : a.pay === 0 ? ' tapped' : '');
       case 'combat': return 'Go to combat'; case 'noatk': return 'No attack';
-      case 'cast': d = C[a.k]; return 'Cast ' + (a.f === 'k' ? 'a copy of ' : '') + d.n + (a.alt && d.altn ? ' ' + d.altn[a.alt] : '') + (a.x ? ', X is ' + a.x : '') + (a.dh !== undefined ? ' by discarding ' + C[a.dh].n : '') + (a.mode !== undefined && d.modes ? ': ' + d.modes[a.mode] : '') + (a.tg === undefined || a.tg === null ? '' : (d.inGrave ? ', return ' + C[a.tg].n : ' on ' + nm(a.tg))) + (a.o === undefined ? '' : ', ' + M.OPP[a.o]);
+      case 'cast': d = C[a.k]; return 'Cast ' + (a.f === 'k' ? 'a copy of ' : '') + d.n + (a.alt && d.altn ? ' ' + d.altn[a.alt] : '') + (a.x ? ', X is ' + a.x : '') + (a.dh !== undefined ? ' by discarding ' + C[a.dh].n : '') + (a.mode !== undefined && d.modes ? ': ' + d.modes[a.mode] : '') + (a.tg === undefined || a.tg === null ? '' : (d.inGrave ? ', return ' + C[a.tg].n : a.mode !== undefined && d.modes ? ' (' + nm(a.tg) + ')' : ' on ' + nm(a.tg))) + (a.o === undefined ? '' : ', ' + M.OPP[a.o]);
       case 'ab': d = C[byId(s, a.p) ? byId(s, a.p).k : a.k || 0]; return d.n + ': ' + (typeof d.ab[a.a].n === 'function' ? d.ab[a.a].n(s, byId(s, a.p), a) : d.ab[a.a].n) + (a.tg === undefined || a.tg === null ? '' : ' (' + nm(a.tg) + ')');
       case 'hab': return 'Discard ' + C[a.k].n + ': ' + C[a.k].hab.n + (a.tg === undefined ? '' : ' (' + nm(a.tg) + ')');
       case 'tap': return 'Tap ' + nm(a.p) + ' for mana';

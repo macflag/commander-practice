@@ -236,5 +236,7 @@
  "Dinosaur Beast": "9/d/9d447365-3aca-4996-9098-efcbe6f28f57.jpg",
  "Treasure": "3/d/3dfaedeb-f8ec-4f0e-b243-c850770a86f2.jpg",
  "Bird": "0/0/000d9280-a79a-4f9f-822c-7aaecbff3337.jpg",
- "Shark": "2/1/21a614b0-2e65-4ea0-94c3-9c9afa0bc03c.jpg"
+ "Shark": "2/1/21a614b0-2e65-4ea0-94c3-9c9afa0bc03c.jpg",
+ "Frog Lizard": "b/9/b938d2e0-7e90-4f57-b363-5c68a6207d6c.jpg",
+ "Ape": "a/7/a73b0752-c59f-43de-a7c9-d952a2b59062.jpg"
 };

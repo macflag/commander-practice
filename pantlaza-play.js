@@ -79,7 +79,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.CORE))
     var main1 = s.ph === 'm1', i, p, l = legalLand(s, x); if (l) return l;
     for (i = 0; i < s.bf.length; i++) { p = s.bf[i]; if (p.k === HEATH && !p.tp && s.life > 3) return { t: 'ab', p: p.i, a: 0 }; if (p.k === MOSS && !p.tp && !p.sk && p.im && M.myCreatures(s).reduce(function (n, q) { return n + Math.max(0, M.power(s, q)); }, 0) >= 10 && M.canPay(s, C[MOSS].ab[0].c, p.i) && !((C[p.im[0]].ty & 1) && s.ld)) return { t: 'ab', p: p.i, a: 0 }; }
     var a = nextPlay(s, x, main1); if (a) return a;
-    if (main1) { for (i = 0; i < s.bf.length; i++) { p = s.bf[i]; if (p.k === OTE && !p.tp && M.ready(s, p)) { var t = null, bv = 1; s.bf.forEach(function (q) { if (M.isDino(q) && !M.ready(s, q) && !q.tp && !(C[q.k].cant && C[q.k].cant(s, q)) && M.power(s, q) > bv) { bv = M.power(s, q); t = q; } }); if (t) return { t: 'ab', p: p.i, a: 0, tg: t.i }; } }
+    if (main1) { for (i = 0; i < s.bf.length; i++) { p = s.bf[i]; if (p.k === OTE && !p.tp && M.ready(s, p)) { var t = null, bv = 1; s.bf.forEach(function (q) { if (M.isDino(q) && !M.ready(s, q) && !q.tp && M.canAim(s, q) && !(C[q.k].cant && C[q.k].cant(s, q)) && M.power(s, q) > bv) { bv = M.power(s, q); t = q; } }); if (t) return { t: 'ab', p: p.i, a: 0, tg: t.i }; } }
       for (i = 0; i < s.bf.length; i++) { p = s.bf[i]; if (p.k === WOLF && !p.tp) { var at = ids(s); if (at.length) { var y = 0; while (y < 15 && M.canPay(s, C[WOLF].ab[0].c, p.i, y + 1)) y++; if (y > 0) return { t: 'ab', p: p.i, a: 0, x: y, tg: at[0] }; } } }
       if (s.bf.some(function (q) { return C[q.k].onCombat && C[q.k].onCombat(s, q, true); })) return { t: 'combat' }; var all = ids(s); if (all.length) return { t: 'atk', as: splits(s, all, true) }; }
     return { t: 'end' };
@@ -106,11 +106,11 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.CORE))
     var d, p, b; function top(f) { var q = null, v = -1; s.bf.forEach(function (z) { if (!M.isCreature(z)) return; var n = f(z); if (n > v) { v = n; q = z; } }); return v > 0 ? q : null; }
     switch (a.t) {
       case 'cast': d = C[a.k];
-        if (d.n === 'Swords to Plowshares' || d.n === 'Path to Exile') return false; if (d.n === 'Heroic Intervention' || d.n === 'Teferi\'s Protection') return false; if (a.k === ACT) return s.bf.some(function (q) { return C[q.k].onHurt || C[q.k].onDinoHurt; }); if (a.k === IGN) { b = top(function (z) { return M.power(s, z); }); return b && b.i === a.tg; }
+        if (d.n === 'Swords to Plowshares' || d.n === 'Path to Exile') return false; if (d.n === 'Heroic Intervention' || d.n === 'Teferi\'s Protection') return false; if (a.k === ACT) return s.bf.some(function (q) { return C[q.k].onHurt || C[q.k].onDinoHurt; }); if (a.k === IGN) { b = top(function (z) { return M.canAim(s, z) ? M.power(s, z) : -1; }); return b && b.i === a.tg; }
         if (a.k === AK) return (s.ph === 'm1' || s.ph === 'da') && a.mode !== 1; if (a.k === WILD) return a.mode === 0 ? look(s).big >= 2 : s.ph === 'm1'; return true;
       case 'land': return !(a.pay && s.life < 6);
       case 'ab': p = M.byId(s, a.p); d = C[p.k];
-        if (p.k === WOLF) { if (s.ph !== 'm1' && s.ph !== 'da') return false; b = top(function (z) { return M.canAttack(s, z) ? M.power(s, z) : -1; }); return b && b.i === a.tg && !M.canPay(s, d.ab[0].c, p.i, a.x + 1); } if (p.k === OTE) { b = top(function (z) { return M.isDino(z) && !M.ready(s, z) && !(C[z.k].cant && C[z.k].cant(s, z)) ? M.power(s, z) : -1; }); return s.ph === 'm1' && b && b.i === a.tg; }
+        if (p.k === WOLF) { if (s.ph !== 'm1' && s.ph !== 'da') return false; b = top(function (z) { return M.canAttack(s, z) ? M.power(s, z) : -1; }); return b && b.i === a.tg && !M.canPay(s, d.ab[0].c, p.i, a.x + 1); } if (p.k === OTE) { b = top(function (z) { return M.isDino(z) && !M.ready(s, z) && M.canAim(s, z) && !(C[z.k].cant && C[z.k].cant(s, z)) ? M.power(s, z) : -1; }); return s.ph === 'm1' && b && b.i === a.tg; }
         if (p.k === TOP) return a.a === 0 ? s.kt < Math.min(3, s.lib.length) : s.kt > 0 && !(C[s.lib[s.lib.length - 1]].ty & 1 && s.ld); if (d.n === 'Thrashing Brontodon') return false; if (d.n === 'Zacama, Primal Calamity') return a.a === 0 && typeof a.tg === 'number'; if (d.n === 'Etali, Primal Conqueror') return true; return true;
       case 'hab': d = C[a.k]; if (d.n === 'Trumpeting Carnosaur') return false; if (d.n === 'Jetmir\'s Garden' || d.n === 'Kogla and Yidaro') return look(s).lands >= 5; return true;
       default: return true;

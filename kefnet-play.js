@@ -98,9 +98,15 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.COMBO)
 
   /* Which choices are worth looking at in the search. Everything else is legal but pointless here. */
   var IDLE = ['Propaganda', 'Pongify', 'Rapid Hybridization', 'Cyclonic Rift'].map(k);
+  /* The card you'd miss least, to pay for something with Dream Halls. Worked out once per position: after Enter the Infinite there are thousands of ways to pay. */
+  var spS = null, spN = -1, spL = [];
+  function spareCard(s, not) {
+    if (spS !== s || spN !== s.hand.length) { var p = X.best(s); spS = s; spN = s.hand.length; spL = M.uniq(s.hand).filter(function (c) { return (C[c].col & 2) && c !== I.MAN && c !== I.ENTER; }).map(function (c) { return [keep(s, c, p), c]; }).sort(function (x, y) { return x[0] - y[0]; }); }
+    for (var i = 0; i < spL.length; i++) if (spL[i][1] !== not && s.hand.indexOf(spL[i][1]) >= 0) return spL[i][1]; return -1;
+  }
   function worthTrying(s, a) {
     var d, q; switch (a.t) {
-      case 'cast': d = C[a.k]; if (IDLE.indexOf(a.k) >= 0 || d.counters && a.k !== k('Cryptic Command')) return false; if (a.alt || a.back) return false; if (a.dh !== undefined) { if (a.k !== I.ENTER && a.k !== I.MAN && !d.turns && DIG.indexOf(a.k) < 0) return false; var l = s.hand.filter(function (c) { return (C[c].col & 2) && c !== a.k && c !== I.MAN && c !== I.ENTER; }); return l.length > 0 && a.dh === low(s, l, function (c) { return keep(s, c); }); }
+      case 'cast': d = C[a.k]; if (IDLE.indexOf(a.k) >= 0 || d.counters && a.k !== k('Cryptic Command')) return false; if (a.alt || a.back) return false; if (a.dh !== undefined) { if (a.k !== I.ENTER && a.k !== I.MAN && !d.turns && DIG.indexOf(a.k) < 0) return false; return a.dh === spareCard(s, a.k); }
         if (a.k === I.WHIR) { q = [2, 5]; return q.indexOf(a.x) >= 0; } if (a.k === TIDE) return s.ph !== 'ot' && islands(s) >= 3 && s.hand.length > 2; if (a.k === I.MAN) return s.lib.length < 5; if (a.k === I.HALLS) return has(s, I.ENTER) && has(s, I.MAN); if (a.k === GREAVES) return !!s.tr; if (a.k === k('Cryptic Command')) return a.mode === 2 ? !s.ld && s.ph !== 'ot' && typeof a.tg === 'number' && M.byId(s, a.tg).k === SANCT && islands(s) >= 4 && s.grave.some(function (g) { return C[g].turns; }) : !s.tr && M.manaLeft(s) >= 6 && a.mode === 1; if (s.ph === 'ot') return a.k !== HORROR || true; return a.k !== I.MYST || s.bf.some(function (p) { return p.k === I.JACE; }); 
       case 'ab': q = M.byId(s, a.p); d = C[q.k]; if (q.k === I.MIR) return !!C[a.d].turns; if (q.k === GREAVES) return a.tg === (on(s, I.KEF) || {}).i; if (q.k === I.JACE) return a.a === 0; if (q.k === TOP) return a.a === 0 ? s.kt < Math.min(3, s.lib.length) : s.kt > 0; if (q.k === k('Mind Stone')) return M.manaLeft(s) >= 5; if (q.k === k('Academy Ruins')) return s.grave.some(function (g) { return C[g].engine; }); return true;
       case 'hab': if (a.k === TYPH) return M.manaLeft(s) - 2 === a.x && a.x > 2; if (a.k === k('Otawara, Soaring City')) return false; return true;
