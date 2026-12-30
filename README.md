@@ -7,8 +7,9 @@ leaves them passive, for learning a deck.
 
 **Live:** https://macflag.github.io/commander-practice/
 
-**Bunny Practice**, for a brand-new player with a Ms. Bumbleflower deck: https://macflag.github.io/commander-practice/bunny/
-It uses the same rules and coach, but a bunny explains every step in plain words, and the opponents can go easy.
+**Bunny Practice**, for a newer player with a Ms. Bumbleflower deck: https://macflag.github.io/commander-practice/bunny/
+It uses the same rules and coach, in plain words, with opponents that can go easy. A bunny gives a short hint when asked;
+step-by-step help can be switched on.
 
 Built for an iPhone home screen: open the page in Safari, then Share → Add to Home Screen. It opens with no signal once it
 has been opened with one. On an iPad or a computer it uses the whole window; the Screen setting forces either layout.
@@ -31,7 +32,7 @@ has been opened with one. On an iPad or a computer it uses the whole window; the
 `results`, `send`, `combo`, `hint` and `swipe` with the local server running. Run both after any change.
 `SIZE=1920x970` in front plays at another screen size, and `node tests/browser.js shots <folder> 440x863 1180x800` saves
 pictures of every screen and checks that nothing is cut off. `node tests/browser.js offline <address>` checks that it opens with no network. **Try it locally:** `node tools/serve.js`, then http://localhost:8123.
-For Bunny Practice: `node tests/bunny-browser.js first`, `pages`, `oops`, `play three 0.3 150` (sometimes pressing the wrong thing)
+For Bunny Practice: `node tests/bunny-browser.js quiet`, `first`, `pages`, `oops`, `play three 0.3 150` (sometimes pressing the wrong thing)
 and `shots <folder> 393x852 1440x900`. `offline <address>` needs the published site.
 `tools/coach-check.js` checks that following the coach wins sooner; run it after changing how plays are compared.
 

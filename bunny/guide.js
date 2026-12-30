@@ -63,6 +63,20 @@
       case 'ab': d = C[M.byId(s, a.p).k]; return d.ty & 64 ? 'walker' : d.ty & 1 ? 'mana' : 'card'; case 'cast': return a.f === 'c' ? 'commander' : bumOut(s) ? 'bum' : a.k === PUP ? 'pup' : /Rabbit|bunn/i.test(talk(a.k).does) ? 'token' : 'card'; default: return 'plan';
     }
   };
+  /* The first n sentences. */
+  function first(t, n) { var l = t.replace(/Ms\. /g, 'Ms\u0001').match(/[^.!?]+[.!?]+["']?\s*/g) || [t]; return l.slice(0, n || 1).join('').replace(/Ms\u0001/g, 'Ms. ').trim(); }
+  function after(t) { var l = first(t, 1); return t.length > l.length + 2 ? first(t.slice(l.length).trim(), 1) : t; }
+  /* The same advice as tip, in one short line, for someone who only wants a nudge. */
+  G.hint = function (s, a) {
+    var e = s.pend[0], n, w; if (e) return /^(bumwho|tat|bumhug|hug|discard|bottom)$/.test(e.k) ? after(answer(s, e, a)) : first(answer(s, e, a), 2);
+    switch (a.t) {
+      case 'land': return 'Play ' + sn(a.k) + '.'; case 'cast': n = 'Play ' + sn(a.k); w = first(talk(a.k).go || ''); if (typeof a.tg === 'number' || (typeof a.tg === 'string' && a.tg[0] === 'x')) return n + ' on ' + name(s, a.tg) + '.'; return bumOut(s) && a.k !== BUM && bumUses(s) === 1 ? n + '. It\'s your second card, so you get two more.' : (n + '. ' + w).trim();
+      case 'atk': return 'Attack with ' + (a.as.length === s.bf.filter(function (q) { return M.canAttack(s, q); }).length && a.as.length > 1 ? 'everyone' : crowd(a.as.map(function (x) { return sn(M.byId(s, x[0]).k); }))) + '.'; case 'dmg': return 'Let them hit.'; case 'next': return 'Nothing to do here. On to your turn.';
+      case 'end': n = s.hand.filter(function (c) { return (C[c].saves || C[c].counters) && M.canPay(s, C[c].c); })[0]; return 'End your turn' + (n !== undefined ? ', and keep your mana for ' + sn(n) : '') + '.'; default: return first(G.tip(s, a).t);
+    }
+  };
+  /* The one thing even a player who knows the game forgets: what Ms. Bumbleflower adds. Empty when there's nothing to remember. */
+  G.remind = function (s) { var u = bumUses(s); return !bumOut(s) || u > 1 || s.pend.length || !M.legal(s).some(function (a) { return a.t === 'cast'; }) ? '' : u ? 'One more card this turn, and Ms. Bumbleflower gives you two cards.' : 'Your next card sets off Ms. Bumbleflower: a card for someone, a counter and flying.'; };
   function abName(s, p, a) { var d = C[p.k].ab[a.a]; return typeof d.n === 'function' ? d.n(s, p, a) : d.n; }
   G.abName = abName;
   function answer(s, e, a) {
