@@ -253,7 +253,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
     l = s.inc.a.map(function (z) { return M.ref(s, 'x' + z); }).filter(Boolean); var b = F.blocks(s, j, l); kami(s, j, l, b); fight(s, b);
   }
   /* The attack in s.inc is fought with these blocks. */
-  function fight(s, b) { var c = s.inc; s.inc = null; if (!c) return; var l = c.a.map(function (z) { var p = M.ref(s, 'x' + z), q = (b[z] || []); return { p: p, d: c.d, b: q.map(function (y) { return c.d < 0 ? M.byId(s, y) : M.ref(s, 'x' + y); }).filter(Boolean) }; }).filter(function (e) { return e.p; }); var was = lifeOf(s, c.d); F.combat(s, l, c.i); if (s.log && c.d < 0 && was > s.life) say(s, 'You lose ' + (was - s.life) + ' life.'); }
+  function fight(s, b) { var c = s.inc; s.inc = null; if (!c) return; var l = c.a.map(function (z) { var p = M.ref(s, 'x' + z), q = (b[z] || []); return { p: p, d: c.d, b: q.map(function (y) { return c.d < 0 ? M.byId(s, y) : M.ref(s, 'x' + y); }).filter(Boolean) }; }).filter(function (e) { return e.p; }); var was = lifeOf(s, c.d); F.combat(s, l, c.i); if (s.log && c.d >= 0 && was > lifeOf(s, c.d)) say(s, M.OPP[c.d] + ' loses ' + (was - lifeOf(s, c.d)) + ' life.'); if (s.log && c.d < 0 && was > s.life) say(s, 'You lose ' + (was - s.life) + ' life.'); }
   F.fight = fight;
 
   // ---- how good is this position for you? The weights in odds.js were learned from thousands of finished games.

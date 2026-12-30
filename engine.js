@@ -232,7 +232,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   function win(s, t) { if (s.over) return; say(s, t); s.opp.forEach(function (o) { if (!o.out) o.out = when(s); }); s.over = s.turn; say(s, 'You win.'); }
   M.win = win;
   /* Time is counted in rounds: extra turns are free. */
-  function when(s) { return s.rd === undefined ? s.turn : s.rd + 1; }
+  function when(s) { return s.rd === undefined ? s.turn : s.fi && s.act >= 0 ? s.rd : s.rd + 1; } // their turns belong to the round your turn began
   M.when = when;
   function vor(s) { for (var i = 0; i < s.bf.length; i++) if (C[s.bf[i].k].dbl) return 2; return 1; }
   function checkOut(s, o) {
