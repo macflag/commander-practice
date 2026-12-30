@@ -7,13 +7,18 @@ window.playScreens = async function (games, trouble, seconds, deck) {
   const wait = async () => { for (let i = 0; i < 400; i++) { if (!document.querySelector('.wait')) return; await T(25); } throw Error('rating never came'); };
   let turns = 0, slow = 0, unrated = 0;
   for (let g = 0; g < games && Date.now() < end; g++) {
-    if (CP.state().view !== 'home') press(all('home')[0], 'home'); if ((document.querySelector('.sw').getAttribute('aria-checked') === 'true') !== !!trouble) press(all('trouble')[0], 'trouble');
+    if (CP.state().view !== 'home') press(all('home')[0], 'home'); press(all('quiet')[trouble === 2 ? 0 : 1], 'opponents'); if (trouble !== 2 && (document.querySelector('button[data-do=trouble]').getAttribute('aria-checked') === 'true') !== !!trouble) press(all('trouble')[0], 'trouble');
     if (deck) press(all('deck').find(b => b.dataset.arg === deck), 'deck ' + deck); press(all('new')[0], 'new'); if (g % 3 === 2) { press(all('mull')[0], 'mull'); await wait(); press(all('handon')[0], 'handon'); if (g % 6 === 5) { press(all('mull')[0], 'mull'); await wait(); press(all('handon')[0], 'handon'); } }
     press(all('keep')[0], 'keep'); await wait(); press(all('handon')[0], 'handon'); while (CP.state().view === 'bottom') press(all('bottom')[0], 'bottom');
     for (let n = 0; n < 600; n++) {
       const st = CP.state(), s = st.G.s; if (st.view === 'over') { out.push(s.over); break; }
       if (st.view === 'review') { const t0 = performance.now(); await wait(); slow = Math.max(slow, performance.now() - t0); turns++; if (/couldn't be rated/.test(document.body.innerText)) unrated++; if (g === 0 && turns === 2) { press(all('redo')[0], 'redo'); continue; } press(all('claim')[0] || all('nextturn')[0], 'nextturn'); continue; }
       const a = Object.assign({}, M.PLAY[s.deck].step(s)); if (a.t === 'cast' && !a.f) a.f = 'h';
+      if (s.pend.length && s.pend[0].k === 'block') { // someone attacks: use a card first, or tap a space and choose the blocker
+        if (a.act) { press(all('tricks')[0], 'tricks'); press(byArg(a), 'trick'); continue; }
+        for (const [b, at] of a.bl || []) { if (!(CP.state().sheet && CP.state().sheet.t === 'pickb')) press(all('pickb').find(z => z.dataset.arg === String(at)), 'space'); else if (CP.state().sheet.a !== at) { press(all('close')[0], 'done'); press(all('pickb').find(z => z.dataset.arg === String(at)), 'space'); } press(all('setb').find(z => z.dataset.arg === at + ',' + b), 'blocker'); } if (CP.state().sheet) press(all('close')[0], 'done'); press(all('doblock')[0], 'doblock'); if (n % 5 === 0) await T(0); continue;
+      }
+      if (n % 7 === 0 && !s.pend.length && s.ph === 'm1' && !CP.state().sheet) { const o = all('foe')[n % 3]; if (o) { press(o, 'opponent'); if (all('foecard')[0]) { press(all('foecard')[0], 'their card'); press(all('close')[0], 'back'); } press(all('close')[0], 'close'); } }
       if (s.pend.length) press(byArg(a), 'choice ' + JSON.stringify(a));
       else if (a.t === 'end') press(all('end')[0], 'end'); else if (a.t === 'next' || a.t === 'dmg' || a.t === 'combat' || a.t === 'noatk') press(byArg(a), a.t);
       else if (a.t === 'atk') { press(all('attack')[0], 'attack'); a.as.forEach(x => press(all('aim').find(b => b.dataset.arg === x[0] + ',' + x[1]), 'aim')); press(all('doatk')[0], 'doatk'); }

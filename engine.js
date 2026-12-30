@@ -451,8 +451,8 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     if (!s.tr || s.rd < 3) return;
     s.saw++; // whether something happens is news to the player
     // every player still in adds to the danger, and each spell can be used once a game: only one copy is allowed in a deck
-    var r = rnd(s), n = alive(s), one = 0.0735 * n, all = 0.05 * s.opp.filter(function (o, q) { return !o.out && SPELLS.some(function (x) { return x.all && x.who === q; }); }).length;
-    var left = function (f) { return SPELLS.map(function (x, q) { return q; }).filter(function (q) { var x = SPELLS[q]; return !(s.sp & (1 << q)) && !s.opp[x.who].out && f(x); }); }, pick;
+    var r = rnd(s), n = alive(s), one = 0.0735 * n, all = 0.05 * s.opp.filter(function (o, q) { return !o.out && SPELLS.slice(0, 11).some(function (x) { return x.all && x.who === q; }); }).length;
+    var left = function (f) { return SPELLS.slice(0, 11).map(function (x, q) { return q; }).filter(function (q) { var x = SPELLS[q]; return !(s.sp & (1 << q)) && !s.opp[x.who].out && f(x); }); }, pick;
     var gear = s.bf.filter(function (p) { return C[p.k].engine && (C[p.k].ty & 4); });
     if (gear.length && rnd(s) < 0.035 * n) {
       pick = left(function (x) { return x.art; }); if (pick.length) { pick = pick[Math.floor(rnd(s) * pick.length)]; var gt = gear[Math.floor(rnd(s) * gear.length)]; s.sp |= 1 << pick; s.pend.push({ k: 'respond', ev: 'art', sp: pick, tg: gt.i, who: SPELLS[pick].who }); say(s, M.OPP[SPELLS[pick].who] + ' casts ' + SPELLS[pick].n + ' on ' + C[gt.k].n + '.'); return; }

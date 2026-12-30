@@ -1,6 +1,6 @@
 // Runs the coach away from the screen, so the page never freezes.
 'use strict';
-importScripts('engine.js', 'common.js', 'fynn.js', 'pantlaza.js', 'kefnet.js', 'combo.js', 'play-core.js', 'fynn-play.js', 'pantlaza-play.js', 'kefnet-play.js', 'brain.js', 'hands.js', 'explain.js');
+importScripts('engine.js', 'common.js', 'fynn.js', 'pantlaza.js', 'kefnet.js', 'foe-cards.js', 'foes.js', 'foe-fx.js', 'odds.js', 'combo.js', 'play-core.js', 'fynn-play.js', 'pantlaza-play.js', 'kefnet-play.js', 'brain.js', 'hands.js', 'explain.js');
 var kept = {}, effort = 2; // eases off on a slow phone
 function look(start) { var t = Date.now(), an = MTG.BRAIN.analyze(start, effort); if (Date.now() - t > 2500) effort = Math.max(0.6, effort * 0.6); return an; }
 self.onmessage = function (e) {

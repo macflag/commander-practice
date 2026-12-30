@@ -122,7 +122,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       var end = M.clone(best.states[best.states.length - 1]); if (la.t !== 'end' && la.t !== 'next') { M.reshuffleUnseen(end, 4242); M.apply(end, la); } lesson = M.COMBO.lesson(an.start, end.over ? M.COMBO.best(an.start).id : M.COMBO.best(end).id);
       y.why = ['This was a step toward the ' + lesson.n + '.'].concat(y.why).slice(0, 3); y.kinds = ['combo'].concat(y.kinds).slice(0, 3);
     }
-    return { loss: loss, se: j.se, you: labels(you), best: labels(best), why: y.why, kinds: y.kinds, missed: y.missed, lesson: lesson, more: sees, gainYou: gain(you, an.start), gainBest: gain(best, an.start), tried: an.count, ph: an.start.ph, ev: an.start.pend.length && (an.start.pend[0].k === 'respond' || an.start.pend[0].k === 'block') ? M.ask(an.start) : '', fi: an.start.fi };
+    return { loss: loss, se: j.se, you: labels(you), best: labels(best), why: y.why, kinds: y.kinds, missed: y.missed, lesson: lesson, more: sees, gainYou: gain(you, an.start), gainBest: gain(best, an.start), tried: an.count, ph: an.start.ph, ev: an.start.pend.length && (an.start.pend[0].k === 'respond' || an.start.pend[0].k === 'block') ? M.ask(an.start) : '', fi: an.start.fi, odds: an.start.fi ? Math.max(0, Math.min(100, Math.round(100 - 10 * B.mean(an.best)))) : null };
   };
 
   // ---- opening hands

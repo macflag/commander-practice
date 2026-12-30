@@ -26,7 +26,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
   function best(l, f) { var b = null, v = -1e9; for (var i = 0; i < l.length; i++) { var q = f(l[i]); if (q > v) { v = q; b = l[i]; } } return b; }
   F.others = others;
   /* How each of them plays, set by measuring. bold: what they'll risk in an attack. calm: how much danger makes them stay home. */
-  F.T = { bold: [0.8, 0.8, 0.8], swarm: [3.5, 3.5, 3.5], calm: [0.65, 0.65, 0.65], hunt: [0.006, 0.006, 0.006], you: { fynn: 1.35, pantlaza: 1.35, kefnet: 2.5 } };
+  F.T = { bold: [0.8, 0.8, 0.8], swarm: [3.5, 3.5, 3.5], calm: [0.65, 0.65, 0.65], hunt: [0.006, 0.006, 0.006], you: { fynn: 1.6, pantlaza: 1.6, kefnet: 3 } };
   M.foeCmd = function (i) { return k(M.FOE_LISTS[i].cmd); };
   var LISTS = [0, 1, 2].map(function (i) { var o = []; M.FOE_LISTS[i].l.forEach(function (x) { if (typeof x === 'string') o.push(k(x)); else for (var j = 0; j < x[1]; j++) o.push(k(x[0])); }); if (o.length !== 99) throw new Error('deck ' + i + ' has ' + o.length); return o; });
   F.LISTS = LISTS;
