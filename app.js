@@ -247,8 +247,9 @@
   });
   if (G && (G.v !== 1 || !G.s || !M.DECKS[G.s.deck])) G = null;
   draw();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () { // keep every picture on the phone, a few at a time
-    var l = Object.keys(M.PICS), i = 0; (function next() { if (i >= l.length) return; fetch(PIC + M.PICS[l[i++]], { mode: 'cors', credentials: 'omit' }).catch(function () { i = l.length; }).then(next); })();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(function () { return caches.open('commander-pics'); }).then(function (c) { // keep every picture on the phone, one at a time
+    var l = Object.keys(M.PICS), i = 0, miss = 0;
+    (function next() { if (i >= l.length || miss > 3) return; var u = PIC + M.PICS[l[i++]]; c.match(u).then(function (hit) { return hit || fetch(u, { mode: 'cors', credentials: 'omit' }).then(function (r) { if (r.ok) return c.put(u, r); }); }).catch(function () { miss++; }).then(next); })();
   }).catch(function () { });
   window.CP = { state: function () { return { G: G, view: view, sheet: sheet, jobs: Object.keys(jobs).length }; } };
 })();
