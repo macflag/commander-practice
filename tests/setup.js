@@ -1,4 +1,4 @@
-const M = require('../engine.js'); for (const f of ['common', 'fynn', 'pantlaza', 'kefnet', 'foe-cards', 'foes', 'foe-fx', 'odds', 'combo', 'play-core', 'fynn-play', 'pantlaza-play', 'kefnet-play', 'brain', 'hands', 'explain', 'results']) require('../' + f + '.js');
+const M = require('../engine.js'); for (const f of ['common', 'fynn', 'pantlaza', 'kefnet', 'foe-cards', 'foes', 'foe-fx', 'odds', 'combo', 'play-core', 'fynn-play', 'pantlaza-play', 'kefnet-play', 'brain', 'hands', 'explain', 'cant', 'results']) require('../' + f + '.js');
 const C = M.CARDS, k = n => { if (M.K[n] === undefined) throw Error('no card ' + n); return M.K[n]; };
 /* The opponents' plain creatures by size, and their artifacts by number. */
 const setCr = (s, i, l) => { s.opp[i].bf = s.opp[i].bf.filter(p => !M.isCreature(p)); l.forEach(n => M.enterFoe(s, i, k('Plain creature'), { sz: n === 2 ? 0 : n })); }, crOf = (s, i) => M.foeCreatures(s, i).map(p => M.power(s, p)), arOf = (s, i) => s.opp[i].bf.filter(p => C[p.k].ty & 4).length, foe = (s, i, j = 0) => 'x' + M.foeCreatures(s, i)[j].i;

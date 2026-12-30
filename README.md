@@ -13,7 +13,7 @@ has been opened with one. On an iPad or a computer it uses the whole window; the
 - `engine.js` the rules. `common.js` shared questions and cards. `fynn.js`, `pantlaza.js`, `kefnet.js` every card in each deck.
 - `foes.js` the opponents' turns and all combat. `foe-cards.js` their three decks. `foe-fx.js` what each of their cards does. `odds.js` how good a position is.
 - `combo.js` Kefnet's six ways to win: the pieces, what finds them, the hint and the lesson.
-- `fynn-play.js`, `pantlaza-play.js`, `kefnet-play.js` quick stand-in players (`play-core.js` is what they share). `brain.js` compares ways to play a turn. `explain.js` scores and reasons.
+- `fynn-play.js`, `pantlaza-play.js`, `kefnet-play.js` quick stand-in players (`play-core.js` is what they share). `brain.js` compares ways to play a turn. `explain.js` scores and reasons. `cant.js` says why an ability or a card can't be used right now; a new card with a condition needs its line there (a test checks).
 - `results.js` keeps every rated hand and turn on the device, finds habits, and makes the text to copy.
 - `app.js`, `index.html` the screens. `worker.js` runs the coach in the background. `sw.js` keeps it working offline; a new
   file has to be added to its list.

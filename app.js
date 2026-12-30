@@ -356,11 +356,10 @@
   // ---- sheets
   function show(html, foot) { return '<div class="shade" data-do="close"></div><div class="sheet" role="dialog"><div class="in">' + html + '</div><div class="ft">' + (foot || btn('close', 'Close')) + '</div></div>'; }
   function why(s, k, from) { // why can't this be played?
-    var d = C[k], c = M.castCost(s, k, from), m = M.manaLeft(s), main = s.ph === 'm1' || s.ph === 'm2';
-    if (d.ty & 1) return s.ld ? 'You\'ve already played a land this turn.' : main ? '' : 'Lands are for your own turn.';
-    if (!main && !(d.ty & 16) && !(d.kw & 1024)) return 'Only on your own turn, before or after attacking.';
-    if (c.tot > m) return 'Costs ' + c.tot + '. You have ' + m + ' mana.'; if (!M.canPay(s, c, 0, 0, d)) return 'You have the mana, but not the right colors.'; if (d.counters) return 'It needs a spell to stop. Nobody has cast one.'; if (d.needs && !d.needs(s)) return d.needsText || 'You can\'t cast it yet.'; return 'There\'s nothing to aim it at yet.';
+    return M.CANT.cast(s, k, from);
   }
+  /* What can't be used on this card right now, and why. */
+  function cants(l) { l = l.filter(function (x) { return x.n; }); return l.length ? '<ul class="cant">' + l.map(function (x) { return '<li><b>' + esc(cap(x.n)) + ':</b> ' + esc(x.why) + '</li>'; }).join('') + '</ul>' : ''; }
   function cap(t) { return t.replace(/^./, function (c) { return c.toUpperCase(); }); }
   function plainAb(s, a, d) { var h = a.t === 'hab' ? d.hab : d.ab[a.a]; return typeof h.n === 'function' ? h.n(s, M.byId(s, a.p), Object.assign({}, a, { x: 0 })) : h.n; }
   function cardSheet(k, from, perm) {
@@ -377,7 +376,7 @@
     var note = !acts.length && from && view === 'play' && !s.pend.length ? why(s, k, from) : ''; if (perm && M.isCreature(perm) && perm.sk && !(M.kws(s, perm) & 8)) note = 'New this turn, so it can\'t attack or tap yet.'; if (from === 'c' && s.tax) note += ' Costs ' + 2 * s.tax + ' more, because ' + D().sn + ' has left play before.';
     if (sheet && sheet.now) note = 'You saved this for now. Your next turn starts after this.'; else if (from === 'h' && view === 'play' && held().indexOf(k) >= 0 && s.ph !== 'ot') note = 'Saved. Tap End turn when you\'re done, and ' + (d.saves ? 'you can use it if someone goes after your creatures.' : 'it comes back up just before your next turn.');
     var w = sheet && sheet.row, many1 = w && w.l.length > 1, copies = w && w.l[w.i].n > 1 ? ' <span class="mut plain">×' + w.l[w.i].n + '</span>' : '';
-    return show('<div class="big">' + card(k) + '<div class="t">' + (many1 ? '<p class="mut sm cnt">' + (w.i + 1) + ' of ' + w.l.length + '</p>' : '') + '<h2>' + esc(d.n) + copies + '</h2><p class="mut sm">' + esc(d.type.replace('—', '·')) + (d.ty & 1 ? '' : '<br>' + (from === 'c' ? esc(costText(d)).replace(/^\d+ mana/, function () { return cmdCost(s, 1); }) : esc(costText(d)))) + '</p><p>' + esc(d.tx || '') + '</p>' + (note ? '<p class="mut sm">' + esc(note) + '</p>' : '') + '</div></div>', '<div class="stack">' + bs + (many1 ? '<div class="flip">' + arrow(-1, w.i === 0) + btn('close', 'Close') + arrow(1, w.i === w.l.length - 1) + '</div>' : btn('close', 'Close')) + '</div>');
+    return show('<div class="big">' + card(k) + '<div class="t">' + (many1 ? '<p class="mut sm cnt">' + (w.i + 1) + ' of ' + w.l.length + '</p>' : '') + '<h2>' + esc(d.n) + copies + '</h2><p class="mut sm">' + esc(d.type.replace('—', '·')) + (d.ty & 1 ? '' : '<br>' + (from === 'c' ? esc(costText(d)).replace(/^\d+ mana/, function () { return cmdCost(s, 1); }) : esc(costText(d)))) + '</p><p>' + esc(d.tx || '') + '</p>' + (note ? '<p class="mut sm">' + esc(note) + '</p>' : '') + (view === 'play' && !s.pend.length && /^(m1|m2|ot|cb)$/.test(s.ph) ? cants(perm ? M.CANT.table(s, perm) : from ? M.CANT.hand(s, k, from) : []) : '') + '</div></div>', '<div class="stack">' + bs + (many1 ? '<div class="flip">' + arrow(-1, w.i === 0) + btn('close', 'Close') + arrow(1, w.i === w.l.length - 1) + '</div>' : btn('close', 'Close')) + '</div>');
   }
   function arrow(d, off) { return '<button class="btn" data-do="flip" data-arg="' + d + '" aria-label="' + (d < 0 ? 'Previous' : 'Next') + ' card"' + (off ? ' disabled' : '') + '>' + (d < 0 ? '‹' : '›') + '</button>'; }
   /* The cards beside the one you tapped: your hand, the opening hand, your table or an opponent's. Copies count once. */
