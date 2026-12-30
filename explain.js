@@ -1,0 +1,122 @@
+// Turns the coach's numbers into a score, the two lines side by side, and the reasons.
+'use strict';
+if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./engine.js'); require('./fynn.js'); require('./fynn-play.js'); require('./brain.js'); require('./hands.js'); }
+(function (M) {
+  var C = M.CARDS, B = M.BRAIN, X = M.EXPLAIN = {};
+
+  X.score = function (loss) { return Math.max(1, Math.min(100, Math.round(100 * Math.exp(-loss / 0.9)))); };
+  X.word = function (score) { return score >= 97 ? 'Best play' : score >= 88 ? 'Very good' : score >= 75 ? 'Good' : score >= 55 ? 'OK' : 'You missed something'; };
+  X.cost = function (loss) { return loss < 0.03 ? '' : loss < 0.12 ? 'Costs you almost nothing.' : loss < 0.3 ? 'Makes the win about a quarter of a turn later, on average.' : loss < 0.65 ? 'Makes the win about half a turn later, on average.' : loss < 1.25 ? 'Makes the win about a turn later, on average.' : 'Makes the win about ' + Math.round(loss) + ' turns later, on average.'; };
+
+  function labels(p) {
+    var o = []; p.acts.forEach(function (a, i) {
+      if (a.t === 'dmg') return; var t = M.label(p.states[i], a), e = p.states[i].pend[0];
+      if (a.t === 'ch' && e && e.k !== 'respond' && o.length) o[o.length - 1] += ' → ' + t; else o.push(t);
+    }); return o;
+  }
+  /* Poison this line adds, if it got as far as attacking or ending the turn. */
+  function gain(p, start) { var l = p.acts[p.acts.length - 1].t; if (l !== 'end' && l !== 'next' && !p.acts.some(function (a) { return a.t === 'atk'; })) return null; return result(p).p - start.opp.reduce(function (n, o) { return n + (o.out ? 10 : Math.min(10, o.p)); }, 0); }
+  /* What the last action of a line leaves behind: who is out and the poison on each player. */
+  function result(p) {
+    var i = p.acts.length - 1, t = M.clone(p.states[i]); M.reshuffleUnseen(t, 4242); if (p.acts[i].t !== 'next') M.apply(t, p.acts[i]);
+    return { p: t.opp.reduce(function (n, o) { return n + (o.out ? 10 : Math.min(10, o.p)); }, 0), out: t.opp.map(function (o) { return !!o.out; }), won: t.over > 0 };
+  }
+  function used(p) {
+    var u = { cast: {}, land: null, ab: {}, atk: null, castAt: {}, atkAt: -1, target: {} };
+    p.acts.forEach(function (a, i) {
+      if (a.t === 'ch' && a.act) a = a.act;
+      if (a.t === 'cast') { u.cast[a.k] = i; if (typeof a.tg === 'number') u.target[a.k] = a.tg; } if (a.t === 'hab') u.cast[a.k] = i; if (a.t === 'land') u.land = a.k;
+      if (a.t === 'ab') { var q = M.byId(p.states[i], a.p); if (q) u.ab[q.k + ':' + a.a] = i; }
+      if (a.t === 'atk') { u.atk = {}; a.as.forEach(function (x) { u.atk[x[0]] = x[1]; }); u.atkAt = i; }
+      if (a.t === 'ch') u.ch = (u.ch || []).concat([[p.states[i].pend[0].k, a]]);
+    });
+    return u;
+  }
+  X.reasons = function (start, best, you) {
+    var b = used(best), y = used(you), rb = result(best), ry = result(you), r = [], endB = best.states[best.states.length - 1], endY = you.states[you.states.length - 1], i;
+    var evt = start.pend.length && start.pend[0].k === 'respond' ? start.pend[0] : null;
+    if (evt) {
+      var usedSave = Object.keys(b.cast).filter(function (k) { return C[k].saves; }), yourSave = Object.keys(y.cast).filter(function (k) { return C[k].saves; });
+      if (usedSave.length && !yourSave.length) return [C[usedSave[0]].n + ' stops it. ' + (C[usedSave[0]].why || '')];
+      if (!usedSave.length && yourSave.length) return ['That creature wasn\'t worth the card. Save ' + C[yourSave[0]].n + ' for a bigger moment.'];
+      if (usedSave.length && yourSave.length) return [C[usedSave[0]].n + ' was the better answer here.'];
+    }
+    if (rb.won && !ry.won) r.push('It wins the game this turn.');
+    else for (i = 0; i < 3; i++) if (rb.out[i] && !ry.out[i] && ry.out.filter(Boolean).length < rb.out.filter(Boolean).length) { r.push('It knocks ' + M.OPP[i] + ' out this turn.'); break; }
+    if (b.land !== null && y.land === null && start.hand.some(function (k) { return C[k].ty & 1; }) && !start.ld) r.push('You had a land to play. Skipping one leaves you a mana short every turn after.');
+    else if (b.land !== null && y.land !== null && b.land !== y.land && (C[b.land].mm & 16) && !(C[y.land].mm & 16)) r.push(C[b.land].n + ' first, because ' + C[y.land].n + ' doesn\'t make green.');
+    // attackers left at home
+    var sB = best.states[b.atkAt] || start, names = [], home = [];
+    if (b.atk) Object.keys(b.atk).forEach(function (id) { if (!y.atk || y.atk[id] === undefined) { var p = M.byId(sB, +id); if (p) names.push(C[p.k].sn); } });
+    if (y.atk && b.atk) Object.keys(y.atk).forEach(function (id) { if (b.atk[id] === undefined) { var p = M.byId(you.states[y.atkAt], +id); if (p) home.push(p); } });
+    var free = names.filter(function (n) { return start.bf.some(function (p) { return C[p.k].sn === n; }); });
+    if (free.length && you.acts[you.acts.length - 1].t === 'end') r.push(M.group(free) + ' could attack' + (y.atk ? ' too' : '') + '. Nobody blocks, so it\'s free.');
+    if (home.length && home.every(function (p) { return C[p.k].mm; })) r.push('Keep ' + M.group(home.map(function (p) { return C[p.k].sn; })) + ' home. The mana is worth more than the attack this turn.');
+    // mana held for a protection spell
+    var saves = start.hand.filter(function (k) { return C[k].saves; }), end = function (p) { return p.acts[p.acts.length - 1].t === 'end'; };
+    if (start.tr && saves.length && end(best) && end(you)) {
+      var need = Math.min.apply(null, saves.map(function (k) { return C[k].c.tot; })); if (M.manaLeft(endB) >= need && M.manaLeft(endY) < need) r.push('Keep ' + (need === 1 ? 'one mana' : need + ' mana') + ' for ' + C[saves[0]].n + '. Someone could remove your best creature before your next turn.');
+    }
+    // cards the best line uses and you didn't, most useful first
+    var x = M.PLAY[start.deck].look(start), miss = Object.keys(b.cast).filter(function (k) { return y.cast[k] === undefined; }).sort(function (p, q) { return M.PLAY[start.deck].worth(start, q, x) - M.PLAY[start.deck].worth(start, p, x); });
+    var extra = Object.keys(y.cast).filter(function (k) { return b.cast[k] === undefined; });
+    miss.forEach(function (k, n) { if (n < 2) r.push(C[k].sn + (C[k].why ? ': ' + C[k].why.charAt(0).toLowerCase() + C[k].why.slice(1) : (C[k].ty & 2) && (C[k].kw & 1) ? ': another attacker with deathtouch, starting next turn.' : ' was a better use of the mana.')); });
+    if (!miss.length && extra.length) r.push(C[extra[0]].sn + ' can wait.' + (C[extra[0]].saves ? ' It\'s worth more as an answer when someone goes after your creatures.' : ''));
+    Object.keys(b.ab).forEach(function (key) { if (y.ab[key] === undefined && r.length < 3) { var d = C[+key.split(':')[0]]; if (d.why) r.push(d.sn + ': ' + d.why.charAt(0).toLowerCase() + d.why.slice(1)); else if (d.ab[+key.split(':')[1]].pro) r.push(d.sn + ' can proliferate now: one more poison on everyone who already has some.'); } });
+    Object.keys(b.cast).forEach(function (k) { if (y.cast[k] !== undefined && b.target[k] !== y.target[k] && b.target[k] !== undefined && r.length < 3) { var t = M.byId(best.states[b.cast[k]], b.target[k]); if (t) r.push(C[k].sn + ' does more on ' + C[t.k].sn + '.'); } });
+    // the same card used the wrong way
+    best.acts.forEach(function (a) { if (a.t !== 'cast' || a.mode === undefined || !C[a.k].modes || r.length > 2) return; you.acts.forEach(function (u) { if (u.t === 'cast' && u.k === a.k && u.mode !== a.mode) r.push('Use ' + C[a.k].sn + ' to ' + C[a.k].modes[a.mode] + ' here.' + (a.mode === 0 && !start.opp.some(function (o) { return !o.out && o.p; }) ? ' Proliferate does nothing until someone has poison.' : '')); }); });
+    // the same cards in a better order
+    if (!r.length) Object.keys(b.cast).forEach(function (k) { var d = C[k]; if (!r.length && (d.onCastC || (d.onEnter && d.ty === 8)) && y.cast[k] !== undefined && Object.keys(y.cast).some(function (q) { return (C[q].ty & 2) && y.cast[q] < y.cast[k]; })) r.push(d.sn + ' first. ' + d.why); });
+    // who was attacked
+    if (!r.length && b.atk && y.atk) {
+      var first = function (a, s) { var h = {}; Object.keys(a).forEach(function (id) { h[a[id]] = 1; }); return Object.keys(h).filter(function (o) { return !s.opp[o].p; }).length; }, wide = function (a) { var h = {}; Object.keys(a).forEach(function (id) { h[a[id]] = 1; }); return Object.keys(h).length; };
+      if (first(b.atk, start) > first(y.atk, start)) r.push('Give each player a first counter early. Proliferate only adds to players who already have some.');
+      else if (wide(b.atk) < wide(y.atk)) r.push('Aim at one player. Finishing someone sooner beats spreading the poison out.');
+      else if (JSON.stringify(b.atk) !== JSON.stringify(y.atk)) r.push('Same attackers, better split: less poison wasted past ten.');
+    }
+    if (!r.length && b.ch && y.ch) { var cb = b.ch[b.ch.length - 1], cy = y.ch[y.ch.length - 1]; if (cb[0] === 'find' && cb[1].k !== undefined && cb[1].k !== cy[1].k) r.push(C[cb[1].k].sn + ' was the better one to find.' + (C[cb[1].k].why ? ' ' + C[cb[1].k].why : '')); }
+    if (!r.length && !y.atk && b.atk) r.push('Attack before you do that. Nobody blocks, so attacking is free.');
+    if (!r.length) r.push('It sets up your next turns a little better.');
+    return r.slice(0, 3);
+  };
+
+  /* Everything the page shows about one stretch of play. s is the position just before the last action. */
+  X.stretch = function (an, you) {
+    var last = you.acts.length - 1, j = B.judge(an, you.states[last], you.acts[last]), loss = j.raw < Math.max(0.03, 2 * j.se) ? 0 : j.raw;
+    // of the lines that are just as good, show the one closest to what the player did
+    var mine = {}; you.acts.forEach(function (a) { mine[JSON.stringify(a)] = 1; });
+    var top = an.best, like = -1; an.kept.forEach(function (l) { if (l.n < an.kept[0].n || B.mean(l) - B.mean(an.best) > 0.015) return; var p = B.path(l), n = 0; p.acts.forEach(function (a) { n += mine[JSON.stringify(a)] ? 1 : -0.3; }); if (n > like) { like = n; top = l; } });
+    var best = B.path(top), la = best.acts[best.acts.length - 1], sees = la.t !== 'end' && la.t !== 'next' && !result(best).won;
+    return { loss: loss, se: j.se, you: labels(you), best: labels(best), why: loss ? X.reasons(an.start, best, you) : [], more: sees, gainYou: gain(you, an.start), gainBest: gain(best, an.start), tried: an.count, ph: an.start.ph, ev: an.start.pend.length && an.start.pend[0].k === 'respond' ? M.ask(an.start) : '' };
+  };
+
+  // ---- opening hands
+  /* kept: what the player chose. Hands are always rated with trouble possible: with nobody interfering, almost
+     any hand full of cheap creatures looks fine. */
+  X.hand = function (s, kept) {
+    var t = M.clone(s); t.tr = 1; var v = B.hand(t, 500), H = M.HANDS[s.deck][1], next = H.next[Math.min(3, s.mul)], d = v.mean - next; // d > 0: a new hand is better
+    var right = d <= 0, close = Math.abs(d) < Math.max(0.15, 2 * v.se), loss = kept === right || close ? 0 : Math.abs(d), better = 0;
+    H.q.forEach(function (q) { if (v.mean < q) better++; });
+    var inTen = Math.max(0, Math.min(10, Math.round(better / (H.q.length) * 10)));
+    return { keep: right, close: close, loss: loss, score: X.score(loss), value: v.mean, next: next, se: v.se, inTen: inTen, why: X.handWhy(s, right, close), first: s.mul === 0 };
+  };
+  X.handWhy = function (s, keep) {
+    var h = s.hand.map(function (k) { return C[k]; }), lands = h.filter(function (d) { return d.ty & 1; }), green = lands.filter(function (d) { return d.mm & 16; }), r = [];
+    var one = h.filter(function (d) { return !(d.ty & 1) && (d.ty & 2) && d.c.tot === 1; }), cheap = h.filter(function (d) { return !(d.ty & 1) && d.c.tot <= 2 && !d.saves; }), big = h.filter(function (d) { return d.c.tot >= 5; }), eng = h.filter(function (d) { return /^(Toski|Ohran|Guardian|Beast Whisperer|Harmonize|Sylvan)/.test(d.n); }), ring = h.some(function (d) { return d.n === 'Sol Ring'; });
+    var num = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
+    if (!lands.length) r.push('No lands. You can\'t play anything.');
+    else if (lands.length === 1) r.push('One land isn\'t enough. Four cards in ten are lands, so you\'d often sit still.');
+    else if (!green.length) r.push(num[lands.length] + ' lands, but none make green.');
+    else if (lands.length >= 6) r.push(num[lands.length] + ' lands leaves you almost nothing to do.');
+    else if (lands.length === 5) r.push('Five lands is a little heavy.' + (keep ? ' The other two cards make up for it.' : ''));
+    else r.push(num[lands.length] + ' lands is the right number.');
+    if (one.length && green.length) r.push(one[0].n + ' on turn one, then Fynn on turn two, is the start you want.');
+    else if (cheap.length && lands.length > 1) r.push('No one-mana creature, but ' + cheap[0].n + ' is cheap.');
+    else if (lands.length > 1 && lands.length < 6) r.push('Nothing cheap to play. Only Fynn before turn ' + Math.min.apply(null, h.filter(function (d) { return !(d.ty & 1); }).map(function (d) { return Math.max(3, d.c.tot); })) + '.');
+    if (big.length >= 3) r.push(num[big.length] + ' cards cost five or more. They\'ll sit in your hand.');
+    else if (eng.length && lands.length > 1) r.push(eng[0].n + ' keeps your hand full later.');
+    if (ring && lands.length) r.push('Sol Ring is a big head start.');
+    return r.slice(0, 3);
+  };
+})(MTG);

@@ -1,0 +1,32 @@
+# Design
+
+**What it is for.** Practice a Commander deck alone on a phone. It rates the opening hand and every turn, then shows the
+best play.
+
+**How it plays**
+1. Pick a deck, see seven cards, tap keep or new hand. That choice is rated.
+2. Play a turn by tapping cards. The app knows the rules for every card in the deck.
+3. End the turn: a score, the best play and why. Redo the turn or play on.
+4. A quick mode rates ten opening hands in a row.
+
+**How the best play is found.** `brain.js` lists the sensible ways to play up to the next unknown card or the end of the
+turn, then finishes the game from each one many times with `fynn-play.js`, a quick stand-in player. The value of a line is
+the turn the table is knocked out: 60% the last player, 40% the average, plus a little for life lost. Every trial shuffles
+the unseen cards again, with the same shuffles for every line, so it never uses a card the player couldn't know and the
+comparison is fair.
+
+**Opponents.** Three who do nothing. They build a plain board on a fixed schedule so that cards have targets. "Trouble" adds
+removal (22% a round) or a board clear (10% a round) from round three on. Opening hands are always rated with trouble
+possible: with nobody interfering, almost any hand of cheap creatures looks fine.
+
+**Simplifications, on purpose**
+- Nobody blocks, attacks or answers. Cards for getting past blockers or stopping attacks do nothing.
+- Proliferate always picks everything worth picking.
+- Vorinclex doubles Fynn's two poison. No official ruling confirms it.
+- Legolas's Quick Reflexes never deals its damage. Bow of Nylea has no "2 damage to a flier" choice.
+- Pump effects during an attack happen before attackers are named, except Wasteland Viper from hand.
+
+**Adding a deck:** a card file like `fynn.js`, a stand-in player like `fynn-play.js`, pictures in `pics.js`, a table from
+`tools/hands.js` and `tools/hands-table.js`, tests, and an entry in `DECKS` in `app.js`.
+
+**Later:** the other two decks, then computer players with difficulty levels, using the same move-picker.

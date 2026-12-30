@@ -1,0 +1,107 @@
+// The coach. Lists the sensible ways to play from here, finishes the game many times from each, and compares.
+// Every trial shuffles the unseen cards again, so it never uses a card the player couldn't know about.
+'use strict';
+if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./engine.js'); require('./fynn.js'); require('./fynn-play.js'); }
+(function (M) {
+  var C = M.CARDS;
+  var B = M.BRAIN = {};
+  B.GO = 13;          // how many turns ahead a trial may run
+  B.NODES = 2500;     // most positions looked at inside one turn
+
+  // ---- how good a finished trial is: turns until the table is out, lower is better
+  /* 60% is the turn the last opponent goes out, 40% the average turn they go out. Life lost counts a little. */
+  B.cost = function (s, rate) {
+    var last = 0, sum = 0, n = s.opp.length, t = s.turn, left = s.opp.filter(function (o) { return !o.out; }).sort(function (a, b) { return b.p - a.p; });
+    s.opp.forEach(function (o) { if (o.out) { sum += o.out; if (o.out > last) last = o.out; } });
+    if (left.length) { var r = rate(s) + 2, at = t + 0.5; left.forEach(function (o) { at += Math.min(8, Math.max(0.3, (10 - o.p) / r)); sum += at; last = Math.max(last, at); }); }
+    var lost = Math.max(0, 40 - s.life), v = 0.6 * last + 0.4 * sum / n + lost * 0.01 + Math.max(0, 20 - s.life) * 0.04;
+    return s.over < 0 ? v + 10 : v;
+  };
+  /* Take action a from s, then let the quick player finish. */
+  B.trial = function (s, a, seed) {
+    var P = M.PLAY[s.deck], t = M.clone(s), stop = s.turn + B.GO, n = 0; M.reshuffleUnseen(t, seed);
+    if (a) M.apply(t, a);
+    while (!t.over && t.turn < stop && n++ < 1200) M.apply(t, P.step(t));
+    return B.cost(t, P.rate);
+  };
+
+  // ---- telling positions apart
+  function key(s) {
+    var late = s.ph !== 'm1' && s.ph !== 'cb', raw = s.pend.length || s.atk;
+    var bf = s.bf.map(function (p) { return p.k + '.' + p.tp + (p.sk ? 's' : '') + (p.c || '') + (p.m ? 'm' + p.m : '') + (p.at ? 'a' + (M.byId(s, p.at) || {}).k : '') + (late ? '' : '.' + p.pw + '.' + p.kw + '.' + p.an) + (raw ? '#' + p.i : ''); }).sort().join(',');
+    return s.ph + s.went + s.ld + s.cz + s.tax + s.rev + '|' + s.life + '|' + s.hand.slice().sort().join(',') + '|' + bf + '|' + s.opp.map(function (o) { return o.out ? 'x' : o.p + '/' + o.l + '/' + o.cr.length + o.ar; }).join(',') + '|' + s.pool.join('') + '|' + s.grave.slice().sort().join(',') + '|' + s.lib.slice(s.lib.length - s.kt).join(',') + '|' + (raw ? JSON.stringify([s.pend, s.atk]) : '');
+  }
+  function actKey(a) { return a.t === 'atk' ? 'atk' + JSON.stringify(a.as.slice().sort(function (x, y) { return x[0] - y[0]; })) : JSON.stringify(a); }
+  function leafKey(s, a) { return key(s) + '>' + actKey(a); }
+
+  // ---- every sensible line from here to the next new card or the end of the turn
+  function moves(s) {
+    var P = M.PLAY[s.deck], out = [], L = M.legal(s);
+    L.forEach(function (a) {
+      if (a.t === 'atk') {
+        P.splits(s, a.can).forEach(function (as) { out.push({ t: 'atk', as: as }); });
+        // keep the mana makers home, if there is something left to cast
+        var must = M.mustAttack(s).map(function (p) { return p.i; }), home = a.can.filter(function (id) { return !C[M.byId(s, id).k].mm || must.indexOf(id) >= 0; });
+        if (home.length && home.length < a.can.length && s.hand.length) P.splits(s, home).slice(0, 3).forEach(function (as) { out.push({ t: 'atk', as: as }); });
+      } else if (P.worthTrying(s, a)) out.push(a);
+    });
+    if (s.pend.length && out.length > 14) { // long lists (tutors): the most useful ones
+      var x = P.look(s); out.sort(function (a, b) { return (b.k === undefined ? 0 : P.worth(s, b.k, x)) - (a.k === undefined ? 0 : P.worth(s, a.k, x)); }); out = out.slice(0, 14);
+    }
+    return out;
+  }
+  function shows(s, a) { // does this action show the player something new, or end the turn?
+    if (a.t === 'end' || a.t === 'next') return { end: true };
+    var t = M.clone(s); M.reshuffleUnseen(t, 4242); var w = t.saw; M.apply(t, a);
+    return { end: t.saw !== w || !!t.over, t: t };
+  }
+  function lines(start) {
+    var P = M.PLAY[start.deck], seen = {}, leaves = {}, list = [], root = { s: start, up: null, a: null, d: 0, late: 0 }, q = [root], i = 0;
+    seen[key(start)] = root;
+    function leaf(node, a) { var lk = leafKey(node.s, a); if (!leaves[lk]) { leaves[lk] = { node: node, s: node.s, a: a, key: lk, sum: 0, n: 0 }; list.push(leaves[lk]); } }
+    while (i < q.length && i < B.NODES) {
+      var node = q[i++], s = node.s;
+      moves(s).forEach(function (a) {
+        var r = shows(s, a); if (r.end) { leaf(node, a); return; }
+        var kk = key(r.t), late = node.late + (a.t === 'cast' && s.ph === 'm2' ? 1 : 0), old = seen[kk];
+        if (old) { if (old.d === node.d + 1 && late > old.late) { old.up = node; old.a = a; old.late = late; } return; } // same result: show creatures cast after the attack
+        var nn = seen[kk] = { s: r.t, up: node, a: a, d: node.d + 1, late: late }; q.push(nn);
+      });
+    }
+    // the quick player's own line is always in the list
+    var g = root; for (var n = 0; n < 60; n++) { var a = P.step(g.s), r = shows(g.s, a); if (r.end) { leaf(g, a); break; } g = seen[key(r.t)] || { s: r.t, up: g, a: a, d: g.d + 1, late: 0 }; }
+    return { list: list, nodes: i, cut: q.length > i };
+  }
+  function path(leaf) { var o = [leaf.a], n = leaf.node, st = [leaf.s]; while (n && n.a) { o.unshift(n.a); n = n.up; st.unshift(n.s); } return { acts: o, states: st }; }
+
+  function more(leaf, upto, base) { while (leaf.n < upto) { leaf.vals = leaf.vals || []; var v = B.trial(leaf.s, leaf.a, base + leaf.n * 7919); leaf.vals.push(v); leaf.sum += v; leaf.n++; } return leaf; }
+  function mean(l) { return l.sum / l.n; }
+  B.mean = mean;
+
+  /* Compare everything, a few trials each at first, then more for the ones still in the running. */
+  B.analyze = function (start, effort) {
+    var e = effort || 1, r = lines(start), l = r.list, base = 1000003;
+    var rounds = [[5, 90], [20, 30], [70, 12], [200, 6], [500, 6]];
+    for (var i = 0; i < rounds.length && l.length > 1; i++) {
+      var n = Math.max(4, Math.round(rounds[i][0] * e)); l.forEach(function (x) { more(x, n, base); });
+      l.sort(function (a, b) { return mean(a) - mean(b); }); l = l.slice(0, rounds[i][1]);
+    }
+    if (l.length === 1) more(l[0], Math.round(60 * e), base);
+    // of the ones that are as good as each other, show the simplest
+    var top = l[0]; l.forEach(function (x) { if (x.n === top.n && mean(x) - mean(l[0]) < 0.015 && path(x).acts.length < path(top).acts.length) top = x; });
+    return { start: start, best: top, kept: l, all: r.list, count: r.list.length, nodes: r.nodes, cut: r.cut, base: base };
+  };
+  /* How much slower is what the player did? s is the position just before their last action a. */
+  B.judge = function (an, s, a) {
+    var lk = leafKey(s, a), you = null; an.all.forEach(function (x) { if (x.key === lk) you = x; });
+    if (!you) you = { s: s, a: a, key: lk, sum: 0, n: 0 };
+    var b = an.best, n = Math.max(b.n, you.n, 60); more(b, n, an.base); more(you, n, an.base);
+    var d = 0, d2 = 0; for (var i = 0; i < n; i++) { var x = you.vals[i] - b.vals[i]; d += x; d2 += x * x; }
+    var m = d / n, se = Math.sqrt(Math.max(0, d2 / n - m * m) / n);
+    return { loss: Math.max(0, m), raw: m, se: se, same: you === b, you: mean(you), best: mean(b), n: n };
+  };
+  B.path = path; B.key = key; B.leafKey = leafKey; B.lines = lines; B.shows = shows;
+
+  // ---- opening hands
+  B.hand = function (s, n) { var t = 0, v = []; n = n || 400; for (var i = 0; i < n; i++) { var x = B.trial(s, { t: 'keep' }, 77003 + i * 7919); v.push(x); t += x; } var m = t / n, d = 0; v.forEach(function (x) { d += (x - m) * (x - m); }); return { mean: m, se: Math.sqrt(d / n / n) }; };
+})(MTG);
