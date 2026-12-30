@@ -26,6 +26,9 @@ possible: with nobody interfering, almost any hand of cheap creatures looks fine
 - Legolas's Quick Reflexes never deals its damage. Bow of Nylea has no "2 damage to a flier" choice.
 - Pump effects during an attack happen before attackers are named, except Wasteland Viper from hand.
 
+**Card sizes.** `fit()` in `app.js` picks the largest cards that keep the whole hand and table in view, after every change.
+Cards are always shown whole. Lands are smaller than the rest. Only a very full table scrolls.
+
 **Adding a deck:** a card file like `fynn.js`, a stand-in player like `fynn-play.js`, pictures in `pics.js`, a table from
 `tools/hands.js` and `tools/hands-table.js`, tests, and an entry in `DECKS` in `app.js`.
 

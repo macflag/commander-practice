@@ -6,7 +6,7 @@ the best play and why. One deck so far: Fynn, the Fangbearer.
 **Live:** https://macflag.github.io/commander-practice/
 
 Built for an iPhone home screen: open the page in Safari, then Share → Add to Home Screen. It opens with no signal once it
-has been opened with one.
+has been opened with one. On an iPad or a computer it uses the whole window; the Screen setting forces either layout.
 
 - `engine.js` the rules. `fynn.js` every card in the deck.
 - `fynn-play.js` a quick stand-in player. `brain.js` compares ways to play a turn. `explain.js` scores and reasons.
@@ -15,7 +15,8 @@ has been opened with one.
 - `docs/design.md` how it works, what is simplified, and how to add a deck.
 
 **Test:** `node --test tests/`, then `node tests/browser.js play 7 1` with the local server running. Run both after any change.
-`node tests/browser.js offline <address>` checks that it opens with no network. **Try it locally:** `node tools/serve.js`, then http://localhost:8123.
+`SIZE=1920x970` in front plays at another screen size, and `node tests/browser.js shots <folder> 440x863 1180x800` saves
+pictures of every screen and checks that nothing is cut off. `node tests/browser.js offline <address>` checks that it opens with no network. **Try it locally:** `node tools/serve.js`, then http://localhost:8123.
 `tools/coach-check.js` checks that following the coach wins sooner; run it after changing how plays are compared.
 
 Unofficial fan content, not made or approved by Wizards of the Coast. Card pictures load from Scryfall and are not stored

@@ -20,6 +20,38 @@
   function done(d) { var j = jobs[d.id]; if (!j) return; delete jobs[d.id]; j.cb(d.ok || null, d.err); }
   function here(m) { setTimeout(function () { try { if (m.cmd === 'look') local[m.id] = M.BRAIN.analyze(m.start, 1); else done({ id: m.id, ok: m.cmd === 'hand' ? X.hand(m.s, m.kept) : X.stretch(local[m.id] || M.BRAIN.analyze(m.start, 1), m.you) }); } catch (e) { done({ id: m.id, err: String(e) }); } }, 30); }
   function ask(m, cb) { if (cb) jobs[m.id] = { m: m, cb: cb }; if (W) W.postMessage(m); else here(m); }
+  // ---- how big the screen is, and how big the cards can be on it
+  function big() { return set.scr === 'big' || (set.scr !== 'phone' && Math.min(innerWidth, innerHeight) >= 700); }
+  function wide() { return big() && innerWidth > innerHeight * 1.1; }
+  var TALL = 680 / 488, sevenW = 0, shape = '';
+  function across(W, n, gap) { return Math.floor((W - gap * (n - 1)) / n); }
+  function room(n, w, W, gap, lab) { return n ? Math.ceil(n / Math.max(1, Math.floor((W + gap) / (w + gap)))) * (w * TALL + lab + gap) : 0; } // height that n cards take
+  function inside(e) { var c = getComputedStyle(e); return { w: e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), h: e.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom) }; }
+  /* Height a group takes when it wraps. sizes: 1 for a full card, less for a land. */
+  function flow(sizes, w, W, gap, lab) { var x = 0, tall = 0, sum = 0; sizes.forEach(function (z) { var c = Math.floor(z * w); if (x && x + c > W) { sum += tall + gap; x = tall = 0; } x += c + gap; tall = Math.max(tall, c * TALL + lab); }); return sizes.length ? sum + tall + gap : 0; }
+  /* Even rows: four and three, not six and one. */
+  function even(n, w, W, gap) { var most = Math.max(1, Math.floor((W + gap) / (w + gap))), c = Math.ceil(n / Math.ceil(n / most)); return Math.max(0, Math.floor((W - c * (w + gap) + gap - 1) / 2)); }
+  /* Makes the cards as large as they can be with everything still in view. */
+  function fit() {
+    var b = big(), t = document.querySelector('.seven'), p = document.querySelector('.play'), gap = b ? 12 : 8, x, y;
+    if (t) {
+      t.style.padding = '0'; var i = inside(t.parentNode), n = t.children.length;
+      if (!(tab && tab.r && sevenW)) {
+        var used = 0, one = across(i.w, n, gap); [].forEach.call(t.parentNode.children, function (e) { if (e !== t) used += e.offsetHeight + 12; });
+        var low = across(i.w, b ? 7 : 4, gap); for (x = b ? 340 : across(i.w, 3, gap); x > low && room(n, x, i.w, gap, 0) > i.h - used; x--); sevenW = b && one > x * 0.88 ? one : x;
+      }
+      t.style.setProperty('--w', sevenW + 'px'); t.style.padding = '0 ' + even(n, sevenW, i.w, gap) + 'px';
+    }
+    if (!p) return;
+    var bd = p.querySelector('.board'), hd = p.querySelector('.hand'), nh = hd.children.length, small = b ? 0.76 : 0.62, best = null, lab = 18, extra = bd.querySelector('.empty');
+    p.style.setProperty('--hw', '10px'); hd.style.paddingLeft = hd.style.paddingRight = ''; var W = inside(bd).w, HW = inside(hd).w, H = inside(bd).h + inside(hd).h - 4 - (extra ? extra.offsetHeight : 0);
+    var zs = [].map.call(bd.querySelectorAll('.zone'), function (z) { return [].map.call(z.children, function (q) { return q.classList.contains('land') ? small : 1; }); });
+    var top = b ? 340 : across(W, 3, gap), low = b ? 104 : across(W, 5, gap);
+    for (x = top; x >= low; x--) { var left = H - room(nh, x, HW, gap, 0); for (y = Math.min(top, Math.round(x * 1.35)); y >= low; y--) { var need = 0; zs.forEach(function (z) { need += flow(z, y, W, gap, lab); }); if (need <= left) { var v = 2 * Math.min(x, y) + x + y; if (!best || v > best.v) best = { v: v, x: x, y: y }; break; } } }
+    if (!best) best = { x: b ? 130 : across(W, nh > 4 ? 5 : 4, gap), y: b ? 130 : across(W, 4, gap) }; // too much on the table to fit: the table scrolls
+    p.style.setProperty('--hw', best.x + 'px'); p.style.setProperty('--bw', best.y + 'px'); p.style.setProperty('--lw', Math.floor(best.y * small) + 'px');
+    var side = even(nh, best.x, HW, gap); if (side) { hd.style.paddingLeft = parseFloat(getComputedStyle(hd).paddingLeft) + side + 'px'; hd.style.paddingRight = parseFloat(getComputedStyle(hd).paddingRight) + side + 'px'; }
+  }
   function plain(s) { var c = M.clone(s); return c; }
 
   // ---- playing
@@ -78,10 +110,11 @@
 
   function home() {
     var log = load('cp-log', []);
-    return '<div class="scroll"><h1>Commander Practice</h1><p class="mut">Play a deck alone. After each turn you see how you did and what the best play was.</p><div class="stack">' +
+    return '<div class="scroll text"><h1>Commander Practice</h1><p class="mut">Play a deck alone. After each turn you see how you did and what the best play was.</p><div class="stack">' +
       (G && !G.logged ? btn('resume', 'Carry on: turn ' + Math.max(1, G.s.turn), 'go') : '') +
-      DECKS.map(function (d) { var on = (set.deck || 'fynn') === d.id; return '<button class="deck' + (on ? ' on' : '') + '" data-do="deck" data-arg="' + d.id + '"' + (d.soon ? ' disabled' : '') + '>' + (d.pic ? card(M.K[d.pic]) : '<span class="card"><span>' + d.n + '</span></span>') + '<span><b>' + d.n + '</b><span class="mut sm">' + d.t + '</span></span></button>'; }).join('') +
+      '<div class="decks">' + DECKS.map(function (d) { var on = (set.deck || 'fynn') === d.id; return '<button class="deck' + (on ? ' on' : '') + '" data-do="deck" data-arg="' + d.id + '"' + (d.soon ? ' disabled' : '') + '>' + (d.pic ? card(M.K[d.pic]) : '<span class="card"><span>' + d.n + '</span></span>') + '<span><b>' + d.n + '</b><span class="mut sm">' + d.t + '</span></span></button>'; }).join('') + '</div>' +
       '<button class="sw" role="switch" aria-checked="' + !!set.tr + '" data-do="trouble"><span>Trouble<br><span class="mut sm">Now and then someone removes a creature or clears the board</span></span><i></i></button>' +
+      '<div class="sw"><span>Screen</span><span class="seg">' + [['auto', 'Automatic'], ['phone', 'Phone'], ['big', 'Big']].map(function (o) { return '<button class="' + ((set.scr || 'auto') === o[0] ? 'on' : '') + '" data-do="screen" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>' +
       '<div class="row">' + btn('new', 'New game', G && !G.logged ? '' : 'go') + btn('quick', 'Rate ten hands') + '</div></div>' +
       (log.length ? '<h3>Your last games</h3><table class="hist"><tr><th>Date</th><th>Won on turn</th><th>Average rating</th></tr>' + log.slice(0, 8).map(function (g) { return '<tr><td>' + new Date(g.d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + (g.tr ? ', trouble' : '') + '</td><td>' + (g.t > 0 ? g.t : 'lost') + '</td><td>' + g.a + '</td></tr>'; }).join('') + '</table>' : '') +
       '<h3>How it works</h3><div class="sm mut"><p>The coach lists the sensible ways to play your turn, then finishes the game from each one hundreds of times with random draws. The best play is the one that knocks out the whole table soonest, with some credit for knocking players out early and for keeping your life up.</p><p>It never looks at your next card. It only knows what you know.</p><p>Ann, Bob and Cal build a plain board so your cards have targets. They never attack, block or answer you, so cards that get past blockers or stop an attack do nothing here.</p><p>Vorinclex doubles Fynn\'s poison in this app. No official ruling confirms that, so agree on it with your table.</p><p>Card pictures come from Scryfall. This is unofficial fan content, not made or approved by Wizards of the Coast.</p></div></div>';
@@ -90,22 +123,22 @@
   function sevenView(s, act) { return '<div class="seven">' + s.hand.slice().sort(byCost).map(function (k) { return '<button data-do="see" data-arg="' + k + '" aria-label="' + esc(C[k].n) + '">' + card(k) + '</button>'; }).join('') + '</div>'; }
   function byCost(a, b) { return (C[a].ty & 1 ? 0 : 1) - (C[b].ty & 1 ? 0 : 1) || C[a].c.tot - C[b].c.tot || a - b; }
   function verdict(t) {
-    if (t.wait) return '<div class="wait">Rating your choice…</div>'; var r = t.r; if (!r) return '<p>That hand couldn\'t be rated.</p>';
+    var r = t.r; if (!r) return '<p>That hand couldn\'t be rated.</p>';
     var head = r.close ? 'Close call. Either is fine.' : r.loss === 0 ? (t.kept ? 'Right, keep it.' : 'Right, that one goes back.') : (r.keep ? 'This one was a keep.' : 'Better to take a new hand.');
     return '<div class="rate">' + ring(r.score) + '<div><h2>' + head + '</h2><div class="mut sm">' + (r.inTen <= 0 ? 'About as weak as opening hands get.' : r.inTen >= 10 ? 'About as good as opening hands get.' : 'Better than about ' + r.inTen + ' in 10 opening hands.') + (r.first && !r.keep && !r.close ? ' Your first new hand is free.' : '') + '</div></div></div><ul class="why">' + r.why.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>';
   }
   function ring(n) { return '<div class="ring" style="--v:' + n + ';--c:' + (n >= 75 ? 'var(--go)' : n >= 55 ? 'var(--warn)' : 'var(--bad)') + '" role="img" aria-label="' + n + ' out of 100"><b>' + n + '</b></div>'; }
   function handView() {
     var s = G.s, m = s.mul, how = m === 0 ? 'Your first new hand is free.' : m === 1 ? 'That was the free one. Next time you\'d go down to six cards.' : 'If you keep, you put ' + many(m - 1, 'card') + ' on the bottom.';
-    return head('Opening hand') + '<div class="scroll"><p class="mut">' + how + ' Fynn is always available. Tap a card to read it.</p>' + sevenView(s) + (tab ? verdict(tab) + (tab.wait ? '' : btn('handon', tab.kept ? (m > 1 ? 'Go on' : 'Start turn 1') : 'Deal a new hand', 'go')) : '<div class="row">' + btn('mull', 'New hand', '', undefined, m >= 4) + btn('keep', 'Keep', 'go') + '</div>') + '</div>';
+    return head('Opening hand') + '<div class="scroll"><p class="mut">' + how + ' Fynn is always available. Tap a card to read it.</p>' + (tab && !tab.wait ? verdict(tab) : '') + sevenView(s) + '</div><div class="foot">' + (tab ? (tab.wait ? btn('', 'Rating your choice…', 'go wait', undefined, 1) : btn('handon', tab.kept ? (m > 1 ? 'Go on' : 'Start turn 1') : 'Deal a new hand', 'go')) : btn('mull', 'New hand', '', undefined, m >= 4) + btn('keep', 'Keep', 'go')) + '</div>';
   }
   function bottomView() { return head('Opening hand') + '<div class="scroll"><h2>' + esc(M.ask(G.s)) + '</h2><div class="pick">' + M.legal(G.s).map(function (a, i) { return '<button data-do="bottom" data-arg="' + i + '">' + card(a.k) + '</button>'; }).join('') + '</div></div>'; }
   function quickView() {
-    return head('Hand ' + (quick.n + 1) + ' of 10') + '<div class="scroll"><p class="mut">Fynn. Would you keep this as your first seven?</p>' + sevenView(quick.s) + (tab ? verdict(tab) + (tab.wait ? '' : btn('qnext', quick.n === 9 ? 'See how you did' : 'Next hand', 'go')) : '<div class="row">' + btn('qmull', 'New hand') + btn('qkeep', 'Keep', 'go') + '</div>') + '</div>';
+    return head('Hand ' + (quick.n + 1) + ' of 10') + '<div class="scroll"><p class="mut">Fynn. Would you keep this as your first seven?</p>' + (tab && !tab.wait ? verdict(tab) : '') + sevenView(quick.s) + '</div><div class="foot">' + (tab ? (tab.wait ? btn('', 'Rating your choice…', 'go wait', undefined, 1) : btn('qnext', quick.n === 9 ? 'See how you did' : 'Next hand', 'go')) : btn('qmull', 'New hand') + btn('qkeep', 'Keep', 'go')) + '</div>';
   }
   function quickDone() {
     var ok = quick.list.filter(function (x) { return x.ok; }).length;
-    return head('Ten hands') + '<div class="scroll"><div class="rate">' + ring(average(quick.list)) + '<div><h2>' + ok + ' of 10 right</h2><div class="mut sm">Close calls count as right either way.</div></div></div><table class="hist"><tr><th>Hand</th><th>You</th><th>Rating</th></tr>' +
+    return head('Ten hands') + '<div class="scroll text"><div class="rate">' + ring(average(quick.list)) + '<div><h2>' + ok + ' of 10 right</h2><div class="mut sm">Close calls count as right either way.</div></div></div><table class="hist"><tr><th>Hand</th><th>You</th><th>Rating</th></tr>' +
       quick.list.map(function (x) { var l = x.hand.filter(function (k) { return C[k].ty & 1; }).length, o = x.hand.filter(function (k) { return (C[k].ty & 2) && C[k].c.tot === 1; }).length; return '<tr><td>' + many(l, 'land') + ', ' + many(o, 'one-mana creature') + '</td><td>' + (x.kept ? 'Kept' : 'New hand') + '</td><td>' + x.s + '</td></tr>'; }).join('') + '</table><p></p><div class="row">' + btn('home', 'Home') + btn('quick', 'Ten more', 'go') + '</div></div>';
   }
   function head(t, right) { return '<div class="top"><button data-do="home" aria-label="Home">‹ Home</button><span class="sp"></span><b>' + t + '</b><span class="sp"></span>' + (right || '<span style="min-width:44px"></span>') + '</div>'; }
@@ -119,31 +152,32 @@
   function permView(s, ps, legal) {
     var p = ps[0], d = C[p.k], act = legal.some(function (a) { return a.t === 'ab' && ps.some(function (q) { return q.i === a.p; }); }), cr = M.isCreature(p), sub = [];
     if (cr && p.sk && !(M.kws(s, p) & 8)) sub.push('new'); if (p.at) { var at = M.byId(s, p.at); if (at) sub.push('on ' + C[at.k].sn); } if (p.c) sub.push('+' + p.c); if (p.tp) sub.push('tapped');
-    return '<button class="perm' + (p.tp ? ' tp' : '') + (act ? ' act' : '') + '" data-do="perm" data-arg="' + ps[0].i + '" aria-label="' + esc(d.n) + (ps.length > 1 ? ', ' + ps.length : '') + (p.tp ? ', tapped' : '') + '">' + (ps.length > 1 ? '<i class="tag">×' + ps.length + '</i>' : '') + card(p.k) + (cr ? '<i class="pt">' + M.power(s, p) + '/' + M.tough(s, p) + '</i>' : '') + '<em>' + esc(sub.join(', ')) + '</em></button>';
+    return '<button class="perm' + ((d.ty & 1) && !cr ? ' land' : '') + (p.tp ? ' tp' : '') + (act ? ' act' : '') + '" data-do="perm" data-arg="' + ps[0].i + '" aria-label="' + esc(d.n) + (ps.length > 1 ? ', ' + ps.length : '') + (p.tp ? ', tapped' : '') + '">' + (ps.length > 1 ? '<i class="tag">×' + ps.length + '</i>' : '') + card(p.k) + (cr ? '<i class="pt">' + M.power(s, p) + '/' + M.tough(s, p) + '</i>' : '') + '<em>' + esc(sub.join(', ')) + '</em></button>';
   }
   function groups(s, f) { var m = {}, o = []; s.bf.filter(f).forEach(function (p) { var k = [p.k, p.tp, p.sk, p.c, p.at, p.an, p.pw, M.isCreature(p) && s.bf.some(function (q) { return q.at === p.i; }) ? p.i : ''].join(); if (!m[k]) { m[k] = []; o.push(m[k]); } m[k].push(p); }); return o; }
   function playView() {
     var s = G.s, L = s.pend.length ? [] : M.legal(s), can = {}, main = s.ph === 'm1' || s.ph === 'm2', mana = M.manaLeft(s), must = s.ph === 'm1' ? M.mustAttack(s) : [], atk = L.filter(function (a) { return a.t === 'atk'; })[0], end = L.filter(function (a) { return a.t === 'end'; })[0];
     L.forEach(function (a) { if ((a.t === 'cast' && a.f === 'h') || a.t === 'land' || a.t === 'hab') can[a.k] = 1; });
     var top = s.kt && s.bf.some(function (p) { return C[p.k].peek; }) ? s.lib[s.lib.length - 1] : -1, cmdOk = L.some(function (a) { return a.t === 'cast' && a.f === 'c'; }), z = '';
-    function zone(f, cls) { var g = groups(s, f); return g.length ? '<div class="zone ' + (cls || '') + '">' + g.map(function (ps) { return permView(s, ps, L); }).join('') + '</div>' : ''; }
-    z += zone(M.isCreature) + zone(function (p) { return !M.isCreature(p) && !(C[p.k].ty & 1); }) + zone(function (p) { return !M.isCreature(p) && (C[p.k].ty & 1); }, 'lands');
+    function tiles(f) { return groups(s, f).map(function (ps) { return permView(s, ps, L); }).join(''); }
+    function zone(t) { return t ? '<div class="zone">' + t + '</div>' : ''; }
+    z += zone(tiles(M.isCreature)) + zone((s.cz ? '<button class="perm' + (cmdOk ? ' act' : '') + '" data-do="cmd" aria-label="Fynn, your commander, not in play">' + card(M.DECKS[s.deck].cmd) + '<em>commander</em></button>' : '') + tiles(function (p) { return !M.isCreature(p) && !(C[p.k].ty & 1); }) + tiles(function (p) { return !M.isCreature(p) && (C[p.k].ty & 1); }));
     var bar;
     if (s.ph === 'ot') bar = btn('act', 'Go to my next turn', 'go', JSON.stringify({ t: 'next' }));
     else if (s.ph === 'cb') bar = btn('act', 'Deal damage', 'go', JSON.stringify({ t: 'dmg' }));
     else bar = (atk ? btn('attack', 'Attack', 'go') : '') + btn('end', !end && must.length ? esc(C[must[0].k].sn) + ' has to attack' : 'End turn', atk ? '' : 'go', undefined, !end);
     var phase = s.ph === 'ot' ? 'Everyone else\'s turns. Use your spare mana now, or go on.' : s.ph === 'cb' ? 'You\'re attacking. Tap Wasteland Viper to use it now, or deal damage.' : s.ph === 'm1' ? 'Your turn' + (atk ? ', before attacking' : '') : 'Your turn, after attacking';
     var news = G.news.filter(function (t) { return t[0] !== '—' && t.indexOf('You keep') !== 0; }).slice(-3).join(' ');
-    return '<div class="top"><button data-do="home" aria-label="Home">‹</button><b>Turn ' + s.turn + '</b><span class="mut sm">' + s.life + ' life</span><span class="sp"></span>' + (G.undo.length ? '<button data-do="undo">Undo</button>' : '') + '<button data-do="more">More</button></div>' + opps(s) +
-      '<div class="news">' + esc(news || phase) + '</div><div class="board">' + (z || '<div class="empty">Nothing in play yet. Tap a land in your hand to start.</div>') + '</div>' +
+    return '<div class="play' + (wide() ? ' wide' : '') + '"><div class="top"><button data-do="home" aria-label="Home">‹</button><b>Turn ' + s.turn + '</b><span class="mut sm">' + s.life + ' life</span><span class="sp"></span>' + (G.undo.length ? '<button data-do="undo">Undo</button>' : '') + '<button data-do="more">More</button></div>' + opps(s) +
+      '<div class="news">' + (wide() ? '<p><b>' + esc(phase) + '</b></p>' + G.log.slice(-16).map(function (t) { return t[0] === '—' ? '<b>' + esc(t.replace(/—/g, '').trim()) + '</b>' : '<p>' + esc(t) + '</p>'; }).join('') : esc(news || phase)) + '</div><div class="board">' + z + (s.bf.length ? '' : '<div class="empty">Tap a land in your hand to start.</div>') + '</div>' +
       '<div class="bar"><div class="mana">' + mana + ' mana<small>' + (s.ph === 'm1' && news ? 'before attacking' : s.ph === 'm2' ? 'after attacking' : 'ready') + '</small></div>' + bar + '</div>' +
-      '<div class="hand">' + (s.cz ? '<button class="' + (cmdOk ? 'act' : '') + '" data-do="cmd" aria-label="Fynn, your commander">' + card(M.DECKS[s.deck].cmd) + '</button>' : '') + (top >= 0 ? '<button class="' + (L.some(function (a) { return a.f === 't'; }) ? 'act' : '') + '" data-do="topc" aria-label="Top of your library: ' + esc(C[top].n) + '">' + card(top) + '</button>' : '') +
-      s.hand.slice().sort(byCost).map(function (k) { return '<button class="' + (can[k] ? 'act' : '') + '" data-do="card" data-arg="' + k + '" aria-label="' + esc(C[k].n) + '">' + card(k) + '</button>'; }).join('') + '</div>';
+      '<div class="hand">' + (top >= 0 ? '<button class="' + (L.some(function (a) { return a.f === 't'; }) ? 'act' : '') + '" data-do="topc" aria-label="Top of your library: ' + esc(C[top].n) + '">' + card(top) + '</button>' : '') +
+      s.hand.slice().sort(byCost).map(function (k) { return '<button class="' + (can[k] ? 'act' : '') + '" data-do="card" data-arg="' + k + '" aria-label="' + esc(C[k].n) + '">' + card(k) + '</button>'; }).join('') + '</div></div>';
   }
 
   // ---- after the turn
   function review() {
-    var wait = G.segs.some(function (g) { return g.shut && !g.res; }), s = G.s, o = head('Turn ' + s.turn) + '<div class="scroll">';
+    var wait = G.segs.some(function (g) { return g.shut && !g.res; }), s = G.s, o = head('Turn ' + s.turn) + '<div class="scroll text">';
     if (wait) return o + '<div class="wait">Playing your turn forward…<br><span class="sm">This takes a few seconds.</span></div></div>';
     var l = total(), sc = X.score(l), bad = G.segs.filter(function (g) { return g.res && g.res.loss > 0; }), tried = Math.max.apply(null, G.segs.map(function (g) { return g.res ? g.res.tried || 1 : 1; }));
     if (G.segs.some(function (g) { return g.res && g.res.err; })) o += '<p class="mut">Part of this turn couldn\'t be rated.</p>';
@@ -151,15 +185,15 @@
     if (!bad.length) { var y = []; G.segs.forEach(function (g) { y = y.concat(g.res.you); }); o += list('You', y, '', null); }
     bad.forEach(function (g) {
       var r = g.res, i = G.segs.indexOf(g), t = r.ev ? r.ev : r.ph === 'ot' ? 'Before your next turn' : i > 0 ? 'After you saw new cards' : bad.length > 1 ? 'Start of your turn' : '';
-      if (t) o += '<h3>' + esc(t) + '</h3>'; o += list('Best', r.best, 'best', r.gainBest, r.more) + list('You', r.you, '', r.gainYou) + '<ul class="why">' + r.why.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>';
+      if (t) o += '<h3>' + esc(t) + '</h3>'; o += '<div class="pair">' + list('Best', r.best, 'best', r.gainBest, r.more) + list('You', r.you, '', r.gainYou) + '</div><ul class="why">' + r.why.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>';
     });
     if (G.tries) o += '<p class="mut sm">Your first try is the one that counts in the game\'s average.</p>';
-    return o + '<div class="row">' + btn('redo', 'Redo the turn') + btn('nextturn', s.over ? 'See the game' : 'Turn ' + (s.turn + 1), 'go') + '</div></div>';
+    return o + '</div><div class="foot">' + btn('redo', 'Redo the turn') + btn('nextturn', s.over ? 'See the game' : 'Turn ' + (s.turn + 1), 'go') + '</div>';
   }
   function list(t, a, cls, gain, more) { return '<div class="cmp ' + cls + '"><h4><span>' + t + '</span>' + (gain ? '<span>' + gain + ' poison</span>' : '') + '</h4><ol>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (more ? '<li class="mut">See what you drew, then decide</li>' : '') + '</ol></div>'; }
   function overView() {
     var h = G.hist, low = h.slice().sort(function (a, b) { return a.s - b.s; })[0];
-    return head('Game over') + '<div class="scroll"><div class="rate">' + ring(average(h)) + '<div><h2>' + (G.s.over > 0 ? 'You won on turn ' + G.s.over : 'You lost') + '</h2><div class="mut sm">Average rating per turn.' + (low && low.s < 97 ? ' Turn ' + low.t + ' cost you the most.' : '') + '</div></div></div><table class="hist"><tr><th>Turn</th><th></th><th>Rating</th></tr>' +
+    return head('Game over') + '<div class="scroll text"><div class="rate">' + ring(average(h)) + '<div><h2>' + (G.s.over > 0 ? 'You won on turn ' + G.s.over : 'You lost') + '</h2><div class="mut sm">Average rating per turn.' + (low && low.s < 97 ? ' Turn ' + low.t + ' cost you the most.' : '') + '</div></div></div><table class="hist"><tr><th>Turn</th><th></th><th>Rating</th></tr>' +
       G.hands.map(function (x) { return '<tr><td>Opening hand</td><td class="mut">' + (x.kept ? 'Kept' : 'New hand') + '</td><td>' + x.s + '</td></tr>'; }).join('') + h.map(function (x) { return '<tr><td>' + x.t + '</td><td class="mut">' + X.word(x.s) + '</td><td>' + x.s + '</td></tr>'; }).join('') + '</table><p></p><div class="row">' + btn('home', 'Home') + btn('new', 'New game', 'go') + '</div></div>';
   }
 
@@ -218,7 +252,7 @@
   function draw() {
     var keepS = document.querySelector('.hand'), x = keepS ? keepS.scrollTop : 0, b = document.querySelector('.board'), y = b ? b.scrollTop : 0, h;
     h = view === 'home' ? home() : view === 'hand' ? handView() : view === 'bottom' ? bottomView() : view === 'review' ? review() : view === 'over' ? overView() : view === 'quick' ? quickView() : view === 'quickdone' ? quickDone() : playView();
-    $('app').innerHTML = h; if ((keepS = document.querySelector('.hand'))) keepS.scrollTop = x; if ((b = document.querySelector('.board'))) b.scrollTop = y;
+    document.body.className = big() ? 'xl' : ''; shape = big() + '' + wide(); $('app').innerHTML = h; fit(); if ((keepS = document.querySelector('.hand'))) keepS.scrollTop = x; if ((b = document.querySelector('.board'))) b.scrollTop = y;
     var o = '', inner = document.querySelector('.sheet .in'), sy = inner ? inner.scrollTop : 0, was = $('over').dataset.k || '', kind = '';
     if (view === 'play' && G.s.pend.length && !(sheet && sheet.t === 'peek')) { o = pendSheet(); kind = 'p' + G.s.pend[0].k; }
     else if (sheet && sheet.t !== 'peek') { kind = sheet.t; o = sheet.t === 'card' ? cardSheet(sheet.k, sheet.from, sheet.perm ? M.byId(G.s, sheet.perm) : null) : sheet.t === 'targets' ? targetSheet(sheet.acts) : sheet.t === 'attack' ? attackSheet() : moreSheet(); }
@@ -228,7 +262,7 @@
 
   var DO = {
     home: function () { view = 'home'; sheet = null; tab = null; }, resume: function () { view = G.back || 'play'; tab = null; if (G.s.ph === 'mull') view = 'hand'; else if (!G.s.turn) view = 'bottom'; else { view = roundOver() ? 'review' : 'play'; revive(); } },
-    deck: function (a) { set.deck = a; store('cp-set', set); }, trouble: function () { set.tr = set.tr ? 0 : 1; store('cp-set', set); }, 'new': function () { newGame(); }, quick: quickStart,
+    deck: function (a) { set.deck = a; store('cp-set', set); }, screen: function (x) { set.scr = x; sevenW = 0; store('cp-set', set); }, trouble: function () { set.tr = set.tr ? 0 : 1; store('cp-set', set); }, 'new': function () { newGame(); }, quick: quickStart,
     keep: function () { handPick(true); }, mull: function () { handPick(false); }, handon: handOn, bottom: function (a) { bottom(M.legal(G.s)[+a]); },
     qkeep: function () { quickPick(true); }, qmull: function () { quickPick(false); }, qnext: quickNext,
     see: function (a) { sheet = { t: 'card', k: +a }; }, card: function (a) { sheet = { t: 'card', k: +a, from: 'h' }; }, cmd: function () { sheet = { t: 'card', k: M.DECKS[G.s.deck].cmd, from: 'c' }; }, topc: function () { sheet = { t: 'card', k: G.s.lib[G.s.lib.length - 1], from: 't' }; },
@@ -245,6 +279,7 @@
     var b = e.target.closest('[data-do]'); if (!b || b.disabled) return; var f = DO[b.dataset.do]; if (!f) return; if (b.dataset.do !== 'restart') sure = 0;
     f(b.dataset.arg); draw();
   });
+  var sized; addEventListener('resize', function () { clearTimeout(sized); sized = setTimeout(function () { sevenW = 0; if (shape !== big() + '' + wide()) draw(); else fit(); }, 80); });
   if (G && (G.v !== 1 || !G.s || !M.DECKS[G.s.deck])) G = null;
   draw();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(function () { return caches.open('commander-pics'); }).then(function (c) { // keep every picture on the phone, one at a time
