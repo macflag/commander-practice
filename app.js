@@ -60,9 +60,19 @@
   function openSeg() { var g = { id: ++nid, start: plain(G.s), acts: [], states: [], shut: 0, res: null, before: G.news.slice(-3) }; G.segs.push(g); ask({ cmd: 'look', id: g.id, start: g.start }); }
   function shut(g) { g.shut = 1; ask({ cmd: 'rate', id: g.id, start: g.start, you: { acts: g.acts, states: g.states } }, function (r, err) { g.res = r || { loss: 0, you: [], best: [], why: [], err: err || 1 }; save(); if (view === 'review') draw(); }); }
   function rec(s, a) { s.log = []; M.apply(s, a); var l = s.log; s.log = null; G.log = G.log.concat(l); G.news = l; }
+  /* Cards the player has saved for other people's turns. Their mana is set aside, not locked. */
+  function held() { return (G.hold || []).filter(function (k) { return G.s.hand.indexOf(k) >= 0; }); }
+  function heldMana() { return held().reduce(function (n, k) { return n + C[k].c.tot; }, 0); }
+  function canHold(s, k) { var d = C[k]; return (s.ph === 'm1' || s.ph === 'm2') && !!((d.ty & 16) || (d.kw & 1024)) && !/Arachnogenesis|Obscuring Haze/.test(d.n) && (!d.saves || !!s.tr) && s.hand.indexOf(k) >= 0 && (held().indexOf(k) >= 0 || heldMana() + d.c.tot <= M.manaLeft(s)); }
+  function keepHeld() { // spent the mana after all?
+    var s = G.s; G.hold = held(); if (s.ph !== 'm1' && s.ph !== 'm2') return; var lost = []; while (G.hold.length && heldMana() > M.manaLeft(s)) lost.unshift(G.hold.pop());
+    if (lost.length) G.news = ['You no longer have the mana saved for ' + M.group(lost.map(function (k) { return C[k].sn; })) + '.'];
+  }
+  /* The moment has come: bring the saved card up, once. */
+  function bringUp() { var s = G.s; if (s.ph !== 'ot' || s.pend.length) return; var L = M.legal(s), k = held().filter(function (c) { return !C[c].saves && L.some(function (a) { return a.t === 'cast' && a.k === c; }); })[0]; if (k !== undefined) { G.hold = held().filter(function (c) { return c !== k; }); sheet = { t: 'card', k: k, from: 'h', now: 1 }; } }
   /* On other people's turns, stop only if there is something worth stopping for. */
-  function windowOpen(s) { return s.ph === 'ot' && !s.pend.length && M.legal(s).some(function (a) { return a.t !== 'next' && M.PLAY[s.deck].worthTrying(s, a); }); }
-  function turnBegins() { G.start = plain(G.s); G.segs = []; G.undo = []; G.tries = 0; openSeg(); view = 'play'; }
+  function windowOpen(s) { var h = held(); return s.ph === 'ot' && !s.pend.length && M.legal(s).some(function (a) { return a.t !== 'next' && (M.PLAY[s.deck].worthTrying(s, a) || (a.t === 'cast' && !C[a.k].saves && h.indexOf(a.k) >= 0)); }); }
+  function turnBegins() { G.start = plain(G.s); G.segs = []; G.undo = []; G.tries = 0; G.hold = []; openSeg(); view = 'play'; }
   function go(a) {
     var s = G.s, g = seg(), w = s.saw; sheet = null; tab = null;
     if (a.t === 'next') { g.acts.push(a); g.states.push(plain(s)); shut(g); finish(); return; }
@@ -70,11 +80,11 @@
     g.acts.push(a); g.states.push(plain(s)); rec(s, a);
     if (s.saw !== w || s.over || a.t === 'end') { shut(g); G.undo = []; if (s.over) { finish(); return; } if (s.ph !== 'ot' || s.pend.length || windowOpen(s)) openSeg(); else { finish(); return; } }
     else if (s.ph === 'ot' && !s.pend.length && !windowOpen(s)) { g.acts.push({ t: 'next' }); g.states.push(plain(s)); shut(g); finish(); return; }
-    save(); draw();
+    keepHeld(); bringUp(); save(); draw();
   }
   function finish() { G.undo = []; view = 'review'; sheet = null; save(); draw(); }
   function undo() { var u = G.undo.pop(), g = seg(); if (!u) return; G.s = u.s; g.acts.length = u.n; g.states.length = u.n; G.log.length = u.log; G.news = []; save(); draw(); }
-  function redo() { record(); G.s = plain(G.start); G.segs = []; G.undo = []; G.tries++; G.news = ['Same cards, same turn. Try again.']; openSeg(); view = 'play'; save(); draw(); }
+  function redo() { record(); G.s = plain(G.start); G.segs = []; G.undo = []; G.tries++; G.hold = []; G.news = ['Same cards, same turn. Try again.']; openSeg(); view = 'play'; save(); draw(); }
   function total() { return G.segs.reduce(function (n, g) { return n + (g.res ? g.res.loss : 0); }, 0); }
   /* Only the first try at a turn counts. */
   function record() { if (G.hist.length && G.hist[G.hist.length - 1].t === G.start.turn) return; var l = total(); G.hist.push({ t: G.start.turn, l: +l.toFixed(3), s: X.score(l) }); }
@@ -156,7 +166,7 @@
   }
   function groups(s, f) { var m = {}, o = []; s.bf.filter(f).forEach(function (p) { var k = [p.k, p.tp, p.sk, p.c, p.at, p.an, p.pw, M.isCreature(p) && s.bf.some(function (q) { return q.at === p.i; }) ? p.i : ''].join(); if (!m[k]) { m[k] = []; o.push(m[k]); } m[k].push(p); }); return o; }
   function playView() {
-    var s = G.s, L = s.pend.length ? [] : M.legal(s), can = {}, main = s.ph === 'm1' || s.ph === 'm2', mana = M.manaLeft(s), must = s.ph === 'm1' ? M.mustAttack(s) : [], atk = L.filter(function (a) { return a.t === 'atk'; })[0], end = L.filter(function (a) { return a.t === 'end'; })[0];
+    var s = G.s, L = s.pend.length ? [] : M.legal(s), can = {}, main = s.ph === 'm1' || s.ph === 'm2', mana = M.manaLeft(s), keep = main ? heldMana() : 0, must = s.ph === 'm1' ? M.mustAttack(s) : [], atk = L.filter(function (a) { return a.t === 'atk'; })[0], end = L.filter(function (a) { return a.t === 'end'; })[0];
     L.forEach(function (a) { if ((a.t === 'cast' && a.f === 'h') || a.t === 'land' || a.t === 'hab') can[a.k] = 1; });
     var top = s.kt && s.bf.some(function (p) { return C[p.k].peek; }) ? s.lib[s.lib.length - 1] : -1, cmdOk = L.some(function (a) { return a.t === 'cast' && a.f === 'c'; }), z = '';
     function tiles(f) { return groups(s, f).map(function (ps) { return permView(s, ps, L); }).join(''); }
@@ -166,13 +176,13 @@
     if (s.ph === 'ot') bar = btn('act', 'Go to my next turn', 'go', JSON.stringify({ t: 'next' }));
     else if (s.ph === 'cb') bar = btn('act', 'Deal damage', 'go', JSON.stringify({ t: 'dmg' }));
     else bar = (atk ? btn('attack', 'Attack', 'go') : '') + btn('end', !end && must.length ? esc(C[must[0].k].sn) + ' has to attack' : 'End turn', atk ? '' : 'go', undefined, !end);
-    var phase = s.ph === 'ot' ? 'Everyone else\'s turns. Use your spare mana now, or go on.' : s.ph === 'cb' ? 'You\'re attacking. Tap Wasteland Viper to use it now, or deal damage.' : s.ph === 'm1' ? 'Your turn' + (atk ? ', before attacking' : '') : 'Your turn, after attacking';
+    var phase = s.ph === 'ot' ? 'Just before your next turn. You have ' + mana + ' mana for flash, instants and abilities.' : s.ph === 'cb' ? 'You\'re attacking. Tap Wasteland Viper to use it now, or deal damage.' : s.ph === 'm1' ? 'Your turn' + (atk ? ', before attacking' : '') : 'Your turn, after attacking';
     var news = G.news.filter(function (t) { return t[0] !== '—' && t.indexOf('You keep') !== 0; }).slice(-3).join(' ');
     return '<div class="play' + (wide() ? ' wide' : '') + '"><div class="top"><button data-do="home" aria-label="Home">‹</button><b>Turn ' + s.turn + '</b><span class="mut sm">' + s.life + ' life</span><span class="sp"></span>' + (G.undo.length ? '<button data-do="undo">Undo</button>' : '') + '<button data-do="more">More</button></div>' + opps(s) +
-      '<div class="news">' + (wide() ? '<p><b>' + esc(phase) + '</b></p>' + G.log.slice(-16).map(function (t) { return t[0] === '—' ? '<b>' + esc(t.replace(/—/g, '').trim()) + '</b>' : '<p>' + esc(t) + '</p>'; }).join('') : esc(news || phase)) + '</div><div class="board">' + z + (s.bf.length ? '' : '<div class="empty">Tap a land in your hand to start.</div>') + '</div>' +
-      '<div class="bar"><div class="mana">' + mana + ' mana<small>' + (s.ph === 'm1' && news ? 'before attacking' : s.ph === 'm2' ? 'after attacking' : 'ready') + '</small></div>' + bar + '</div>' +
+      '<div class="news">' + (wide() ? '<p><b>' + esc(phase) + '</b></p>' + G.log.slice(-16).map(function (t) { return t[0] === '—' ? '<b>' + esc(t.replace(/—/g, '').trim()) + '</b>' : '<p>' + esc(t) + '</p>'; }).join('') : s.ph === 'ot' ? '<b class="now">' + esc(phase) + '</b>' : esc(news || phase)) + '</div><div class="board">' + z + (s.bf.length ? '' : '<div class="empty">Tap a land in your hand to start.</div>') + '</div>' +
+      '<div class="bar"><div class="mana">' + (mana - keep) + ' mana<small>' + (keep ? '+' + keep + ' saved' : s.ph === 'm1' && news ? 'before attacking' : s.ph === 'm2' ? 'after attacking' : 'ready') + '</small></div>' + bar + '</div>' +
       '<div class="hand">' + (top >= 0 ? '<button class="' + (L.some(function (a) { return a.f === 't'; }) ? 'act' : '') + '" data-do="topc" aria-label="Top of your library: ' + esc(C[top].n) + '">' + card(top) + '</button>' : '') +
-      s.hand.slice().sort(byCost).map(function (k) { return '<button class="' + (can[k] ? 'act' : '') + '" data-do="card" data-arg="' + k + '" aria-label="' + esc(C[k].n) + '">' + card(k) + '</button>'; }).join('') + '</div></div>';
+      s.hand.slice().sort(byCost).map(function (k) { return '<button class="' + (can[k] ? 'act' : '') + '" data-do="card" data-arg="' + k + '" aria-label="' + esc(C[k].n) + (keep && held().indexOf(k) >= 0 ? ', saved' : '') + '">' + card(k) + (keep && held().indexOf(k) >= 0 ? '<i class="later">saved</i>' : '') + '</button>'; }).join('') + '</div></div>';
   }
 
   // ---- after the turn
@@ -215,7 +225,9 @@
       else { var t = a.x ? 'Become a creature: choose how big' : a.t === 'cast' ? 'Cast it' + (d.modes ? ': ' + d.modes[a.mode] : '') + ': choose what to aim at' : M.label(s, base).replace(d.n + ': ', '').replace(/^./, function (c) { return c.toUpperCase(); }) + ': choose on what'; bs += btn('targets', esc(t), 'go', JSON.stringify(g)); }
     });
     if (perm && view === 'play' && !s.pend.length && s.ph !== 'cb' && M.sources(s).some(function (x) { return x.p.i === perm.i; })) bs += btn('act', 'Tap for mana now', '', JSON.stringify({ t: 'tap', p: perm.i }));
+    if (from === 'h' && view === 'play' && !s.pend.length && canHold(s, k)) bs += btn('hold', held().indexOf(k) >= 0 ? 'Don\'t save it after all' : d.saves ? 'Keep mana for it on other turns' : 'Save for just before my next turn', '', k);
     var note = !acts.length && from && view === 'play' ? why(s, k, from) : ''; if (perm && M.isCreature(perm) && perm.sk && !(M.kws(s, perm) & 8)) note = 'New this turn, so it can\'t attack or tap yet.'; if (from === 'c' && s.tax) note += ' Costs ' + 2 * s.tax + ' more, because he has died before.';
+    if (sheet && sheet.now) note = 'You saved this for now. Your next turn starts after this.'; else if (from === 'h' && view === 'play' && held().indexOf(k) >= 0 && s.ph !== 'ot') note = 'Saved. Tap End turn when you\'re done, and ' + (d.saves ? 'you can use it if someone goes after your creatures.' : 'it comes back up just before your next turn.');
     return show('<div class="big">' + card(k) + '<div class="t"><h2>' + esc(d.n) + '</h2><p class="mut sm">' + esc(d.type.replace('—', '·')) + '<br>' + esc(costText(d)) + '</p><p>' + esc(d.tx || '') + '</p>' + (note ? '<p class="mut sm">' + esc(note) + '</p>' : '') + '</div></div>', '<div class="stack">' + bs + btn('close', 'Close') + '</div>');
   }
   function targetSheet(acts) {
@@ -249,15 +261,16 @@
   }
 
   // ---- drawing the screen
+  function bottom_() { var short = navigator.standalone === true && innerHeight > innerWidth && screen.height - innerHeight > 20; document.documentElement.style.setProperty('--sb', short ? '6px' : 'env(safe-area-inset-bottom)'); }
   function draw() {
     var keepS = document.querySelector('.hand'), x = keepS ? keepS.scrollTop : 0, b = document.querySelector('.board'), y = b ? b.scrollTop : 0, h;
     h = view === 'home' ? home() : view === 'hand' ? handView() : view === 'bottom' ? bottomView() : view === 'review' ? review() : view === 'over' ? overView() : view === 'quick' ? quickView() : view === 'quickdone' ? quickDone() : playView();
-    document.body.className = big() ? 'xl' : ''; shape = big() + '' + wide(); $('app').innerHTML = h; fit(); if ((keepS = document.querySelector('.hand'))) keepS.scrollTop = x; if ((b = document.querySelector('.board'))) b.scrollTop = y;
+    bottom_(); document.body.className = big() ? 'xl' : ''; shape = big() + '' + wide(); $('app').innerHTML = h; fit(); if ((keepS = document.querySelector('.hand'))) keepS.scrollTop = x; if ((b = document.querySelector('.board'))) b.scrollTop = y;
     var o = '', inner = document.querySelector('.sheet .in'), sy = inner ? inner.scrollTop : 0, was = $('over').dataset.k || '', kind = '';
     if (view === 'play' && G.s.pend.length && !(sheet && sheet.t === 'peek')) { o = pendSheet(); kind = 'p' + G.s.pend[0].k; }
     else if (sheet && sheet.t !== 'peek') { kind = sheet.t; o = sheet.t === 'card' ? cardSheet(sheet.k, sheet.from, sheet.perm ? M.byId(G.s, sheet.perm) : null) : sheet.t === 'targets' ? targetSheet(sheet.acts) : sheet.t === 'attack' ? attackSheet() : moreSheet(); }
     else if (sheet && view === 'play') o = '<div style="position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:12;max-width:528px;margin:0 auto">' + btn('close', 'Back to the choice', 'go') + '</div>';
-    $('over').className = was === kind ? 'still' : ''; $('over').innerHTML = o; $('over').dataset.k = kind; if (o && was === kind && (inner = document.querySelector('.sheet .in'))) inner.scrollTop = sy;
+    $('over').className = was === kind ? 'still' : ''; $('over').innerHTML = o; $('over').dataset.k = kind; document.documentElement.style.background = (o && !big()) || view === 'play' ? 'var(--pan)' : 'var(--bg)'; if (o && was === kind && (inner = document.querySelector('.sheet .in'))) inner.scrollTop = sy;
   }
 
   var DO = {
@@ -267,6 +280,7 @@
     qkeep: function () { quickPick(true); }, qmull: function () { quickPick(false); }, qnext: quickNext,
     see: function (a) { sheet = { t: 'card', k: +a }; }, card: function (a) { sheet = { t: 'card', k: +a, from: 'h' }; }, cmd: function () { sheet = { t: 'card', k: M.DECKS[G.s.deck].cmd, from: 'c' }; }, topc: function () { sheet = { t: 'card', k: G.s.lib[G.s.lib.length - 1], from: 't' }; },
     perm: function (a) { var p = M.byId(G.s, +a); sheet = { t: 'card', k: p.k, perm: p.i }; }, targets: function (a) { sheet = { t: 'targets', acts: JSON.parse(a) }; },
+    hold: function (a) { var k = +a, h = held(); G.hold = h.indexOf(k) >= 0 ? h.filter(function (c) { return c !== k; }) : h.concat([k]); sheet = null; save(); },
     act: function (a) { go(JSON.parse(a)); }, end: function () { go({ t: 'end' }); }, undo: undo, close: function () { sheet = null; sure = 0; }, peek: function () { sheet = { t: 'peek' }; }, more: function () { sheet = { t: 'more' }; },
     attack: function () { var c = M.legal(G.s).filter(function (a) { return a.t === 'atk'; })[0].can, must = M.mustAttack(G.s).map(function (p) { return p.i; }), al = [0, 1, 2].filter(function (i) { return !G.s.opp[i].out; }), as = {}; c.forEach(function (id) { as[id] = al.length === 1 || must.indexOf(id) >= 0 ? al[0] : -1; }); sheet = { t: 'attack', can: c, as: as }; },
     aim: function (a) { a = a.split(','); sheet.as[+a[0]] = +a[1]; }, all: function (a) { sheet.can.forEach(function (id) { sheet.as[id] = +a; }); }, doatk: function () { var as = sheet.can.filter(function (id) { return sheet.as[id] >= 0; }).map(function (id) { return [id, sheet.as[id]]; }); go({ t: 'atk', as: as }); },

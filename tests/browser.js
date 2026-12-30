@@ -1,5 +1,6 @@
 // Runs the app in real Chrome with no window: plays games by pressing the buttons, or checks that it opens with no network.
 // node tests/browser.js shots <folder> <width>x<height>...   (pictures of every screen, with a check that nothing is cut off)
+// node tests/browser.js save     (a flash card saved for just before the next turn)
 // node tests/browser.js play <games> <trouble 0|1> [address]     node tests/browser.js offline <address>
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p)), T = n => new Promise(r => setTimeout(r, n));
@@ -17,6 +18,7 @@ async function open(dir, extra) {
 (async () => {
   const [, , what, a, b, c] = process.argv, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-')), screens = fs.readFileSync(path.join(__dirname, 'screens.js'), 'utf8'); let out, bad = false;
   if (what === 'play') { const p = await open(dir, []); await p.send('Page.navigate', { url: c || 'http://localhost:8123/' }); await T(1500); await p.ev(screens + ';0'); try { out = await p.ev(`playScreens(${+a}, ${!!+b}, 30)`); } catch (e) { out = 'FAILED ' + e.message; bad = true; } bad = bad || p.errors.length > 0 || out.unrated > 0; console.log('trouble', b, JSON.stringify(out), 'page errors:', p.errors.length ? p.errors : 'none'); await p.close(); }
+  if (what === 'save') { const p = await open(dir, []); await p.send('Page.navigate', { url: a || 'http://localhost:8123/' }); await T(1200); await p.ev(screens + ';0'); try { out = await p.ev('checkSave()'); } catch (e) { out = ['FAIL ' + e.message]; } console.log(out.join('\n')); if (p.errors.length) console.log('page errors:', p.errors); const f = process.argv[4]; if (f) { const s = await p.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); fs.writeFileSync(f, Buffer.from(s.result.data, 'base64')); } bad = p.errors.length > 0 || out.some(x => /^FAIL/.test(x)); await p.close(); }
   if (what === 'shots') {
     const sizes = process.argv.slice(4), p = await open(dir, []), nap = `await new Promise(r=>setTimeout(r,350));for(let i=0;i<60&&[...document.images].some(x=>!x.complete);i++)await new Promise(r=>setTimeout(r,50));`, press = (d, i) => `{const b=[...document.querySelectorAll('[data-do=${d}]')].filter(x=>!x.disabled)[${i || 0}];if(!b)throw Error('no ${d}');b.click();}`;
     const cut = `(()=>{const o=[],W=innerWidth,H=innerHeight,add=t=>o.push(t);if(document.documentElement.scrollWidth>W)add('page wider than the screen');const r=e=>e.getBoundingClientRect();

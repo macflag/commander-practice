@@ -27,3 +27,20 @@ window.playScreens = async function (games, trouble, seconds) {
   }
   return { won: out, turns, unrated, slowestRatingMs: Math.round(slow), errors: errs };
 };
+
+/* Saving a flash card for just before the next turn, by pressing the buttons. */
+window.checkSave = async function () {
+  const M = MTG, T = n => new Promise(r => setTimeout(r, n)), all = d => [...document.querySelectorAll('[data-do=' + d + ']')].filter(b => !b.disabled), press = (d, f) => { const b = f ? all(d).find(f) : all(d)[0]; if (!b) throw Error('no button ' + d); b.click(); }, card = n => press('card', b => b.getAttribute('aria-label').startsWith(n)), text = s => (document.querySelector(s) || { innerText: '' }).innerText.replace(/\s+/g, ' '), G = () => CP.state().G, out = [], ok = (n, c) => out.push((c ? 'ok   ' : 'FAIL ') + n);
+  const start = async (hand, bf, tr) => { if (CP.state().view !== 'home') press('home'); const k = n => M.K[n], s = G() ? G().s : null; const g = M.newGame('fynn', 7, { trouble: tr }); g.lib = g.lib.concat(g.hand); g.hand = []; const take = n => { g.lib.splice(g.lib.indexOf(k(n)), 1); return k(n); }; g.hand = hand.map(take); g.turn = tr ? 4 : 4; g.ph = 'm1'; g.cz = 0; for (const n of bf) { if (k(n) !== M.DECKS.fynn.cmd) take(n); g.bf.push({ i: g.nid++, k: k(n), tp: 0, sk: 0, c: 0, m: 0, at: 0, pw: 0, tg: 0, kw: 0, an: 0, dm: 0 }); } if (!G()) press('new'); const x = G(); x.s = g; x.start = M.clone(g); x.segs = [{ id: Date.now(), start: M.clone(g), acts: [], states: [], shut: 0, res: null }]; x.undo = []; x.hist = []; x.hold = []; x.news = []; x.logged = 0; x.tries = 0; if (CP.state().view !== 'home') press('home'); press('resume'); await T(50); };
+  const F = n => Array(n).fill('Forest');
+  await start(['Ambush Viper', 'Thornweald Archer'], ['Fynn, the Fangbearer', 'Moss Viper', ...F(4)]);
+  card('Ambush Viper'); ok('the card offers to be saved', /Save for just before my next turn/.test(text('.sheet'))); press('hold'); ok('its mana is set aside', /^2 mana \+2 saved/.test(text('.mana'))); ok('the card is marked', /saved/.test(text('.hand')));
+  card('Thornweald'); press('act'); ok('the other two mana can be spent', /^0 mana \+2 saved/.test(text('.mana'))); press('end'); await T(50);
+  ok('it stops before the next turn', G().s.ph === 'ot' && CP.state().view === 'play'); ok('the card comes back up', /Ambush Viper/.test(text('.sheet')) && /You saved this for now/.test(text('.sheet'))); press('act', b => /Cast Ambush Viper/.test(b.innerText)); await T(50); ok('it is in play', G().s.bf.some(p => M.CARDS[p.k].n === 'Ambush Viper'));
+  if (CP.state().view === 'play') press('act', b => /next turn/.test(b.innerText)); for (let i = 0; i < 200 && document.querySelector('.wait'); i++) await T(50); ok('the turn is rated', CP.state().view === 'review' && /[0-9]/.test(text('.ring'))); press('nextturn'); await T(50); while (G().s.pend.length) press('act'); press('attack'); ok('it can attack at once', /Ambush Viper/.test(text('.sheet'))); press('close');
+  await start(['Ambush Viper', 'Thornweald Archer'], ['Fynn, the Fangbearer', ...F(3)]); card('Ambush Viper'); press('hold'); card('Thornweald'); press('act'); ok('spending the saved mana says so', /no longer have the mana saved for Ambush Viper/.test(text('.news')) && !/saved/.test(text('.mana')));
+  await start(['Ambush Viper'], ['Fynn, the Fangbearer', ...F(2)]); card('Ambush Viper'); press('hold'); card('Ambush Viper'); press('hold'); ok('it can be taken back', !/saved/.test(text('.mana'))); press('end'); await T(50); ok('unsaved, it still stops', G().s.ph === 'ot' && CP.state().view === 'play' && /Just before your next turn/.test(text('.news')) && !document.querySelector('.sheet'));
+  await start(['Snakeskin Veil'], ['Fynn, the Fangbearer', ...F(2)]); card('Snakeskin Veil'); ok('no trouble: protection isn\'t offered', !/other turns/.test(text('.sheet'))); press('close');
+  await start(['Snakeskin Veil'], ['Fynn, the Fangbearer', ...F(2)], 1); card('Snakeskin Veil'); ok('trouble: mana can be kept for protection', /Keep mana for it on other turns/.test(text('.sheet'))); press('hold'); ok('and is set aside', /\+1 saved/.test(text('.mana')));
+  return out;
+};
