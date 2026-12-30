@@ -54,6 +54,12 @@
   }
   function plain(s) { var c = M.clone(s); return c; }
 
+  // ---- sending results to Claude: off until switched on, and the address is typed in once on each device
+  function sendSet() { var S = R.sending; if (!set.dev) { set.dev = (Date.now().toString(36) + Math.random().toString(36).slice(2) + '000000').slice(0, 18).replace(/[^a-z0-9]/g, 'x'); store('cp-set', set); } S.on = !!set.send && !!set.addr; S.url = set.addr || ''; S.dev = set.dev; }
+  function sendNote() { if (!set.send || !set.addr) return 'Off. Nothing leaves this device.'; var n = R.waiting().length; return R.sending.trouble || (n ? many(n, 'result') + ' on the way' : 'On. Everything is sent.'); }
+  R.changed = function () { var e = document.getElementById('sendnote'); if (e) e.textContent = sendNote(); };
+  sendSet(); addEventListener('online', function () { R.send(); }); document.addEventListener('visibilitychange', function () { if (!document.hidden) R.send(); });
+
   // ---- keeping results
   function gid() { return Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
   function names(ks) { return ks.length ? M.group(ks.map(function (k) { return C[k].n; })) : 'nothing'; }
@@ -142,6 +148,7 @@
       (G && !G.logged ? btn('resume', 'Carry on: turn ' + Math.max(1, G.s.turn), 'go') : '') +
       '<div class="decks">' + DECKS.map(function (d) { var on = (set.deck || 'fynn') === d.id; return '<button class="deck' + (on ? ' on' : '') + '" data-do="deck" data-arg="' + d.id + '"' + (d.soon ? ' disabled' : '') + '>' + (d.pic ? card(M.K[d.pic]) : '<span class="card"><span>' + d.n + '</span></span>') + '<span><b>' + d.n + '</b><span class="mut sm">' + d.t + '</span></span></button>'; }).join('') + '</div>' +
       '<button class="sw" role="switch" aria-checked="' + !!set.tr + '" data-do="trouble"><span>Trouble<br><span class="mut sm">Now and then someone removes a creature or clears the board</span></span><i></i></button>' +
+      '<button class="sw" role="switch" aria-checked="' + (!!set.send && !!set.addr) + '" data-do="sendsw"><span>Send results to Claude<br><span class="mut sm" id="sendnote">' + esc(sendNote()) + '</span></span><i></i></button>' +
       '<div class="sw"><span>Screen</span><span class="seg">' + [['auto', 'Automatic'], ['phone', 'Phone'], ['big', 'Big']].map(function (o) { return '<button class="' + ((set.scr || 'auto') === o[0] ? 'on' : '') + '" data-do="screen" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>' +
       '<div class="row">' + btn('new', 'New game', G && !G.logged ? '' : 'go') + btn('quick', 'Rate ten hands') + '</div>' + (R.list.length ? btn('habits', 'Your habits') : '') + '</div>' +
       (log.length ? '<h3>Your last games</h3>' + gameTable(log) : '') +
@@ -243,7 +250,7 @@
     if (h.n) o += '<h3>Opening hands</h3><p>' + h.right + ' of ' + h.n + ' right.' + (h.keptWeak ? ' You kept ' + many(h.keptWeak, 'weak hand') + '.' : '') + (h.sentGood ? ' You sent back ' + many(h.sentGood, 'good hand') + '.' : '') + '</p><table class="hist"><tr><th>Lands in hand</th><th>Hands</th><th>Right</th></tr>' + h.byLands.map(function (l) { return '<tr><td>' + l.lands + '</td><td>' + l.n + '</td><td>' + l.right + '</td></tr>'; }).join('') + '</table>';
     if (s.byTurn.length > 1) o += '<h3>By turn</h3><table class="hist"><tr><th>Turn</th><th>Times</th><th colspan="2">Average rating</th></tr>' + s.byTurn.map(function (t) { return '<tr><td>' + t.turn + '</td><td>' + t.n + '</td><td class="grow">' + bar(t.avg, 100) + '</td><td>' + t.avg + '</td></tr>'; }).join('') + '</table>';
     if (s.games.length) o += '<h3>Games</h3>' + gameTable(s.games.slice(-12).reverse());
-    return o + '<p class="mut sm">Only your first try at each turn counts. Everything here stays on this device unless you copy it.</p></div><div class="foot">' + btn('copyall', 'Copy everything') + btn('copynew', copied || (f ? 'Copy new results (' + f + ')' : 'No new results'), 'go', undefined, !f && !copied) + '</div>';
+    return o + '<p class="mut sm">Only your first try at each turn counts. ' + (R.sending.on ? 'Results from this device are also sent to Claude.' : 'Everything here stays on this device unless you copy it.') + '</p></div><div class="foot">' + btn('copyall', 'Copy everything') + btn('copynew', copied || (f ? 'Copy new results (' + f + ')' : 'No new results'), 'go', undefined, !f && !copied) + '</div>';
   }
   var copied = '';
   function copy(l) {
@@ -299,6 +306,7 @@
       sheet.can.map(function (id) { var p = M.byId(s, id); return '<div class="atk">' + card(p.k) + '<div class="nm">' + esc(C[p.k].sn) + '<small>' + M.power(s, p) + '/' + M.tough(s, p) + ', ' + (P.hitFor(s, p) || 'no') + ' poison</small></div><div class="seg">' + (must.indexOf(id) < 0 ? '<button class="stay' + (a[id] < 0 ? ' on' : '') + '" data-do="aim" data-arg="' + id + ',-1">Stay</button>' : '') + al.map(function (i) { return '<button class="' + (a[id] === i ? 'on' : '') + '" data-do="aim" data-arg="' + id + ',' + i + '">' + M.OPP[i] + '</button>'; }).join('') + '</div></div>'; }).join('') +
       '<p class="sm" style="margin:12px 0 0">' + al.map(function (i) { return M.OPP[i] + ' ' + s.opp[i].p + (add[i] ? ' → ' + (s.opp[i].p + add[i]) : ''); }).join(' &nbsp; ') + ' poison</p>', '<div class="row">' + btn('close', 'Back') + btn('doatk', 'Attack with ' + n, 'go', undefined, !n) + '</div>');
   }
+  function sendSheet() { return show('<h2>Send results to Claude</h2><p>Paste the address Claude gave you. You only do this once on each device.</p><input id="addr" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="commander-results…" value="' + esc(sheet.was || '') + '" aria-label="Address">' + (sheet.bad ? '<p class="why2" style="margin-top:10px">That isn\'t the address. It starts with commander-results and ends with workers.dev.</p>' : '') + '<p class="mut sm" style="margin-top:10px">It sends every rated hand and turn, including the ones already saved here: the cards, your plays, the scores and a random device number. No name.</p>', '<div class="row">' + btn('close', 'Cancel') + btn('sendsave', 'Turn on', 'go') + '</div>'); }
   function moreSheet() {
     var s = G.s; function names(a) { return a.length ? M.group(a.map(function (k) { return C[k].n; })) : 'Nothing'; }
     return show('<h2>This game</h2><p class="sm"><b>Graveyard</b><br><span class="mut">' + esc(names(s.grave)) + '</span></p>' + (s.exile.length ? '<p class="sm"><b>Exiled</b><br><span class="mut">' + esc(names(s.exile)) + '</span></p>' : '') + '<p class="sm"><b>Library</b><br><span class="mut">' + many(s.lib.length, 'card') + (s.kt ? '. Top card: ' + esc(C[s.lib[s.lib.length - 1]].n) : '') + '</span></p><h3>What happened</h3><div class="log">' + G.log.slice(-60).map(function (t) { return t[0] === '—' ? '<b>' + esc(t.replace(/—/g, '').trim()) + '</b>' : esc(t) + '<br>'; }).join('') + '</div>',
@@ -313,14 +321,16 @@
     bottom_(); document.body.className = big() ? 'xl' : ''; shape = big() + '' + wide(); $('app').innerHTML = h; fit(); if ((keepS = document.querySelector('.hand'))) keepS.scrollTop = x; if ((b = document.querySelector('.board'))) b.scrollTop = y;
     var o = '', inner = document.querySelector('.sheet .in'), sy = inner ? inner.scrollTop : 0, was = $('over').dataset.k || '', kind = '';
     if (view === 'play' && G.s.pend.length && !(sheet && sheet.t === 'peek')) { o = pendSheet(); kind = 'p' + G.s.pend[0].k; }
-    else if (sheet && sheet.t !== 'peek') { kind = sheet.t; o = sheet.t === 'card' ? cardSheet(sheet.k, sheet.from, sheet.perm ? M.byId(G.s, sheet.perm) : null) : sheet.t === 'targets' ? targetSheet(sheet.acts) : sheet.t === 'attack' ? attackSheet() : moreSheet(); }
+    else if (sheet && sheet.t !== 'peek') { kind = sheet.t; o = sheet.t === 'card' ? cardSheet(sheet.k, sheet.from, sheet.perm ? M.byId(G.s, sheet.perm) : null) : sheet.t === 'targets' ? targetSheet(sheet.acts) : sheet.t === 'attack' ? attackSheet() : sheet.t === 'send' ? sendSheet() : moreSheet(); }
     else if (sheet && view === 'play') o = '<div style="position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:12;max-width:528px;margin:0 auto">' + btn('close', 'Back to the choice', 'go') + '</div>';
     $('over').className = was === kind ? 'still' : ''; $('over').innerHTML = o; $('over').dataset.k = kind; document.documentElement.style.background = (o && !big()) || view === 'play' ? 'var(--pan)' : 'var(--bg)'; if (o && was === kind && (inner = document.querySelector('.sheet .in'))) inner.scrollTop = sy;
   }
 
   var DO = {
     home: function () { view = 'home'; sheet = null; tab = null; }, resume: function () { view = G.back || 'play'; tab = null; if (G.s.ph === 'mull') view = 'hand'; else if (!G.s.turn) view = 'bottom'; else { view = roundOver() ? 'review' : 'play'; if (roundOver()) { G.fin = 1; logTurn(); } revive(); } },
-    deck: function (a) { set.deck = a; store('cp-set', set); }, screen: function (x) { set.scr = x; sevenW = 0; store('cp-set', set); }, trouble: function () { set.tr = set.tr ? 0 : 1; store('cp-set', set); }, 'new': function () { newGame(); }, quick: quickStart,
+    deck: function (a) { set.deck = a; store('cp-set', set); }, sendsw: function () { if (set.send && set.addr) set.send = 0; else if (set.addr) set.send = 1; else { sheet = { t: 'send' }; return; } store('cp-set', set); sendSet(); R.send(); },
+    sendsave: function () { var u = R.address(($('addr') || {}).value); if (!u) { sheet = { t: 'send', bad: 1, was: ($('addr') || {}).value }; return; } set.addr = u; set.send = 1; store('cp-set', set); sendSet(); sheet = null; R.send(); },
+    screen: function (x) { set.scr = x; sevenW = 0; store('cp-set', set); }, trouble: function () { set.tr = set.tr ? 0 : 1; store('cp-set', set); }, 'new': function () { newGame(); }, quick: quickStart,
     habits: function () { view = 'habits'; copied = ''; }, copynew: function () { copy(fresh()); }, copyall: function () { copy(R.list); },
     keep: function () { handPick(true); }, mull: function () { handPick(false); }, handon: handOn, bottom: function (a) { bottom(M.legal(G.s)[+a]); },
     qkeep: function () { quickPick(true); }, qmull: function () { quickPick(false); }, qnext: quickNext,
@@ -342,7 +352,7 @@
   var sized; addEventListener('resize', function () { clearTimeout(sized); sized = setTimeout(function () { sevenW = 0; if (shape !== big() + '' + wide()) draw(); else fit(); }, 80); });
   if (G && (G.v !== 1 || !G.s || !M.DECKS[G.s.deck])) G = null;
   draw();
-  R.open().then(function () { moveOld(); if (view === 'home') draw(); }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
+  R.open().then(function () { moveOld(); R.send(); if (view === 'home') draw(); }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(function () { return caches.open('commander-pics'); }).then(function (c) { // keep every picture on the phone, one at a time
     var l = Object.keys(M.PICS), i = 0, miss = 0;
     (function next() { if (i >= l.length || miss > 3) return; var u = PIC + M.PICS[l[i++]]; c.match(u).then(function (hit) { return hit || fetch(u, { mode: 'cors', credentials: 'omit' }).then(function (r) { if (r.ok) return c.put(u, r); }); }).catch(function () { miss++; }).then(next); })();

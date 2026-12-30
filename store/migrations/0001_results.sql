@@ -1,0 +1,2 @@
+CREATE TABLE results (dev TEXT NOT NULL, n INTEGER NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, body TEXT NOT NULL, got INTEGER NOT NULL, PRIMARY KEY (dev, n));
+CREATE INDEX results_got ON results (got);

@@ -1,5 +1,6 @@
 // Runs the app in real Chrome with no window: plays games by pressing the buttons, or checks that it opens with no network.
 // node tests/browser.js shots <folder> <width>x<height>...   (pictures of every screen, with a check that nothing is cut off)
+// node tests/browser.js send     (sending results: off by default, once each, survives no signal)
 // node tests/browser.js results  (results are kept, shown and copied, also after closing the app)
 // node tests/browser.js save     (a flash card saved for just before the next turn)
 // node tests/browser.js play <games> <trouble 0|1> [address]     node tests/browser.js offline <address>
@@ -19,6 +20,7 @@ async function open(dir, extra) {
 (async () => {
   const [, , what, a, b, c] = process.argv, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-')), screens = fs.readFileSync(path.join(__dirname, 'screens.js'), 'utf8'); let out, bad = false;
   if (what === 'play') { const p = await open(dir, []); await p.send('Page.navigate', { url: c || 'http://localhost:8123/' }); await T(1500); await p.ev(screens + ';0'); try { out = await p.ev(`playScreens(${+a}, ${!!+b}, 30)`); } catch (e) { out = 'FAILED ' + e.message; bad = true; } bad = bad || p.errors.length > 0 || out.unrated > 0; console.log('trouble', b, JSON.stringify(out), 'page errors:', p.errors.length ? p.errors : 'none'); await p.close(); }
+  if (what === 'send') { const p = await open(dir, []); await p.send('Page.navigate', { url: a || 'http://localhost:8123/' }); await T(1200); await p.ev(screens + ';0'); try { out = await p.ev('checkSend()'); } catch (e) { out = ['FAIL ' + e.message]; } console.log(out.join('\n')); if (p.errors.length) console.log('page errors:', p.errors); bad = p.errors.length > 0 || out.some(x => /^FAIL/.test(x)); await p.close(); }
   if (what === 'save') { const p = await open(dir, []); await p.send('Page.navigate', { url: a || 'http://localhost:8123/' }); await T(1200); await p.ev(screens + ';0'); try { out = await p.ev('checkSave()'); } catch (e) { out = ['FAIL ' + e.message]; } console.log(out.join('\n')); if (p.errors.length) console.log('page errors:', p.errors); const f = process.argv[4]; if (f) { const s = await p.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); fs.writeFileSync(f, Buffer.from(s.result.data, 'base64')); } bad = p.errors.length > 0 || out.some(x => /^FAIL/.test(x)); await p.close(); }
   if (what === 'results') { const p = await open(dir, []); out = []; for (const n of [1, 2, 3]) { await p.send('Page.navigate', { url: a || 'http://localhost:8123/' }); await T(1200); await p.ev(screens + ';0'); try { out = out.concat(await p.ev('checkResults(' + n + ')')); } catch (e) { out.push('FAIL ' + e.message); } } console.log(out.join('\n')); if (p.errors.length) console.log('page errors:', p.errors); bad = p.errors.length > 0 || out.some(x => /^FAIL/.test(x)); await p.close(); }
   if (what === 'shots') {
