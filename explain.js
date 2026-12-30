@@ -120,6 +120,13 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   };
   function sort1(a) { if (a.t === 'hab') return 'one you use straight from your hand'; var y = C[a.k].ty; return y & 2 ? 'a creature' : y & 64 ? 'a planeswalker' : y & 16 ? 'an instant' : y & 32 ? 'a sorcery' : y & 8 ? 'an enchantment' : 'an artifact'; }
   var NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  /* Would the same attack at somebody else be clearly worse? as: the attack from position s. Four games in a hundred or more is worth a word. */
+  function whom(s, as) {
+    var live = [0, 1, 2].filter(function (i) { return !s.opp[i].out; }), N = 80, i, r, bad = 0, worse = null; if (!s.fi || live.length < 2) return ''; var mine = []; for (i = 0; i < N; i++) mine.push(B.trial(s, { t: 'atk', as: as }, 640007 + i * 7919));
+    for (r = 1; r < live.length; r++) { var other = as.map(function (x) { return [x[0], live[(live.indexOf(x[1]) + r) % live.length]]; }), d = 0, d2 = 0; if (!M.canPayAttack(s, other)) continue; for (i = 0; i < N; i++) { var x = B.trial(s, { t: 'atk', as: other }, 640007 + i * 7919) - mine[i]; d += x; d2 += x * x; } d /= N; if (d >= 0.4 && d > 2.5 * Math.sqrt(Math.max(0, d2 / N - d * d) / N) && d > bad) { bad = d; worse = other; } }
+    if (!worse) return ''; function dead(l) { var a = {}; l.forEach(function (z) { a[z[0]] = z[1]; }); var b = blockOf(s, a), n = 0; Object.keys(b).forEach(function (id) { var p = M.byId(s, +id), q = M.ref(s, 'x' + b[id][0]); if (p && q && M.F.duel(s, p, q)[0]) n += M.worthOf(s, p); }); return n; }
+    return ' ' + (dead(worse) > dead(as) ? 'Check who can block first. The right player matters here.' : 'Think about who. The right player matters here.');
+  }
   X.nudge = function (an) {
     var s = an.start, best = B.path(an.best), acts = best.acts, a = acts[0], e = s.pend[0], l = M.legal(s), o = [], last = acts[acts.length - 1];
     if (e && e.k === 'block') { if (a.act) return ['Use a card before you block.']; var n = (a.bl || []).length; if (l.length < 2) return ['None of your creatures can block this.']; return [n ? (n === 1 ? 'One of your creatures should block.' : 'Block with ' + (NUM[n] || n) + ' creatures.') : 'Don\'t block this time. Your creatures are worth more than the life.']; }
@@ -133,7 +140,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     if (casts.length) o.push((casts.length === 1 ? 'One card is worth using: ' + sort1(casts[0][0]) + '.' : (NUM[casts.length] || casts.length).toString().replace(/^./, function (c) { return c.toUpperCase(); }) + ' cards are worth using. Start with ' + sort1(casts[0][0]) + '.') + (at < 0 ? '' : casts[0][1] < at ? ' Do that before you attack.' : ' Attack first.'));
     else if (l.some(function (x) { return x.t === 'cast'; }) && !sees) o.push('Nothing in your hand is worth using right now.');
     if (Object.keys(u.ab).length) o.push('Something you already have in play has an ability worth using.');
-    if (at >= 0) { var st = best.states[at], as = acts[at].as, can = M.legal(st).filter(function (x) { return x.t === 'atk'; })[0], all = can ? can.can.length : as.length, to = M.uniq(as.map(function (x) { return x[1]; })).length; o.push(all === 1 ? 'Your creature should attack.' : 'Attack with ' + (as.length === all ? 'everyone' : as.length === 1 ? 'just one creature' : 'some of your creatures, but not all') + (as.length > 1 ? to === 1 ? ', all at the same player.' : ', and split them up.' : '.')); }
+    if (at >= 0) { var st = best.states[at], as = acts[at].as, can = M.legal(st).filter(function (x) { return x.t === 'atk'; })[0], all = can ? can.can.length : as.length, to = M.uniq(as.map(function (x) { return x[1]; })).length; o.push((all === 1 ? 'Your creature should attack.' : 'Attack with ' + (as.length === all ? 'everyone' : as.length === 1 ? 'just one creature' : 'some of your creatures, but not all') + (as.length > 1 ? to === 1 ? ', all at the same player.' : ', and split them up.' : '.')) + whom(st, as)); }
     else if (acts.some(function (x) { return x.t === 'combat'; })) o.push('Go to combat. One of your cards does something there, before you attack.');
     else if (l.some(function (x) { return x.t === 'atk'; })) o.push(sees ? 'Do this first. You\'ll see something new before you decide about attacking.' : 'Don\'t attack this turn.');
     return o.length ? o : [last.t === 'end' ? 'There\'s nothing more worth doing. End your turn.' : 'There\'s one small thing left to do before you end your turn.'];
