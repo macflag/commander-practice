@@ -11,14 +11,32 @@ best play.
 
 **How the best play is found.** `brain.js` lists the sensible ways to play up to the next unknown card or the end of the
 turn, then finishes the game from each one many times with `fynn-play.js`, a quick stand-in player. The value of a line is
-the turn the table is knocked out: 60% the last player, 40% the average, plus a little for life lost. Every trial shuffles
+the turn the table is knocked out: 60% the last player, 40% the average, plus a little for life lost. (Against real opponents
+it is the chance to win instead, see below.) Every trial shuffles
 the unseen cards again, with the same shuffles for every line, so it never uses a card the player couldn't know and the
 comparison is fair.
 
-**Opponents.** Three who do nothing. They build a plain board on a fixed schedule so that cards have targets. "Trouble"
+**Opponents** come in two kinds, picked on the home screen.
+
+*Real* (the default). Ann plays Millicent's Spirits, Bob Strefan's Vampires and Cal Lathril's Elves: legal 100-card Bracket 3
+decks built from the usual lists for those commanders. `foe-cards.js` has the lists and sizes, `foe-fx.js` what every card does,
+`foes.js` how a turn is played, all combat, and how they choose. Their cards are real permanents, so every card that aims at
+something can aim at them. They play a land, cast what is worth most for the mana, attack where it pays, hold blockers back when
+they are in danger, and block to win a fight or to stay alive. Ann holds up mana for counterspells. They don't bluff.
+- *Fairness.* Their library is a bag: each draw is random, and their hands are dealt again in every trial, so the coach never
+  knows what they hold.
+- *The coach* plays two more of your turns in each trial and then judges the position. `F.view` lists what matters and `odds.js`
+  holds the weights, learned from about 170,000 finished games. A loss of 1 is ten games in a hundred.
+- *Strength.* An ordinary automatic player wins 26 games in 100 with Fynn, 25 with Pantlaza and 36 with Kefnet (22 to 29
+  when one move in twenty is random). An even table of four gives 25. `F.T.you` sets how much they aim at you, per deck. That is the place to add difficulty levels.
+- *Time.* The worker gives each look a few seconds (`patience` in `app.js`): most for the first part of a turn, less for later
+  ones. Without a time limit the answer is always the same, which the tests rely on.
+- *Results* from the two kinds are kept apart on the habits page.
+
+*Quiet*. Three who do nothing. They build a plain board on a fixed schedule so that cards have targets. "Trouble"
 adds removal (22% a round with everyone in) or a board clear (10%) from round three on. Each player has their own real
-spells (`SPELLS` in `engine.js`), each used once a game, and a player who is out casts nothing. Opening hands are always rated with trouble
-possible: with nobody interfering, almost any hand of cheap creatures looks fine.
+spells (the first eleven of `SPELLS` in `engine.js`), each used once a game, and a player who is out casts nothing. Opening hands
+are always rated with trouble possible: with nobody interfering, almost any hand of cheap creatures looks fine.
 
 **Card rules.** Every card was checked against its printed text and official rulings. `tests/interactions.test.js` holds the odd
 cases, `tests/triggers.test.js` every way to cast or enter against every card that watches for it, and `tests/games.js` what has
@@ -26,15 +44,22 @@ to be true after every move of thousands of random games. Each opponent's turn i
 "each turn". State that belongs to one permanent (Pantlaza's yes, Curator's second discover) is kept by its number in `s.used`.
 
 **Simplifications, on purpose**
-- Nobody blocks, attacks or answers. Cards for getting past blockers or stopping attacks do nothing.
+- In a quiet game nobody blocks, attacks or answers, and cards for getting past blockers or stopping attacks do nothing.
+- Real opponents: apart from counterspells they cast everything in their own turn, and answer a board clear only with Selfless
+  Spirit or Heroic Intervention. Combat damage from their commanders is counted against you, not between them. Their colors are
+  checked by counting what can make each one. "Choose a creature type" is always their own tribe.
+- Left out on their cards: looking at the top of the library (scry), cycling, madness, convoke, evoke, regeneration, Blood's own
+  "discard, then draw", the creatures that sacrifice others for a bonus (Falkenrath Aristocrat, Indulgent Aristocrat, Yahenni),
+  Remorseful Cleric's and Commander's Sphere's sacrifice, the second abilities of Bident of Thassa and Elvish Clancaller, and the
+  bigger mode of Vandalblast. Cyclonic Rift is only cast for seven, and Glissa Sunslayer always draws.
 - Proliferate always picks everything worth picking. Sword of Truth and Justice puts its counter on an infect creature if you
   have one, or else on the one wearing it. Which of an opponent's plain creatures is hit is picked for you.
 - Vorinclex doubles Fynn's two poison. No official ruling confirms it.
 - You can act once during the others' turns: in the last one, just before your next turn, or when a spell is aimed at you. An
   extra turn won in someone's turn comes after your next one.
-- Rhystic Study and Mystic Remora each draw one card a round, in different players' turns. Runic Armasaur draws every second
-  round. Each opponent casts one spell a round for Lurking Predators.
-- Artifact removal only ever aims at Scroll Rack, Panoptic Mirror and Isochron Scepter.
+- In a quiet game Rhystic Study and Mystic Remora each draw one card a round, in different players' turns, Runic Armasaur draws
+  every second round, and each opponent casts one spell a round for Lurking Predators. Real opponents set them off by what they do.
+- In a quiet game artifact removal only ever aims at Scroll Rack, Panoptic Mirror and Isochron Scepter.
 - Pantlaza: lands that name a type always name Dinosaur. A spell taken from an opponent is a plain 3/3. Bronzebeak Foragers'
   second ability is left out. Earthshaker Dreadmaw always counts after Pantlaza's free card.
 - Kefnet: opponents vote for money on Expropriate. Prismatic Lens can't turn mana blue. Jace's last ability is left out, and his
@@ -57,4 +82,4 @@ this code.
 **Adding a deck:** a card file like `fynn.js`, a stand-in player like `fynn-play.js`, pictures in `pics.js`, a table from
 `tools/hands.js` and `tools/hands-table.js`, tests, and an entry in `DECKS` in `app.js`.
 
-**Later:** computer players with difficulty levels, using the same move-picker.
+**Later:** difficulty levels.
