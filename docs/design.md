@@ -102,4 +102,10 @@ this code.
 **Adding a deck:** a card file like `fynn.js`, a stand-in player like `fynn-play.js`, pictures in `pics.js`, a table from
 `tools/hands.js` and `tools/hands-table.js`, tests, and an entry in `DECKS` in `app.js`.
 
-**Later:** difficulty levels.
+**Bunny Practice** (`bunny/`) is for someone who has never played. The bunny always says the next thing to do and why, and one
+thing on the screen glows. The first game has a planned order of cards (`GUIDE.firstGame`), so each new idea arrives on its own; a
+short lesson with a moving scene appears the first time it matters. After that the advice is the coach's own plan, asked again when
+the player does something else. Scores are shown as two to five carrots, never as a low number, with what went well first and one thing for
+next time. `ease` in `newGame` sets the opponents: 2 is one relaxed opponent, 1 is three easy ones, 0 is full strength.
+It keeps its own saved game, results and offline copy, so both apps can live on one phone. A change to a shared file reaches both:
+run both sets of tests.

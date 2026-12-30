@@ -7,6 +7,9 @@ leaves them passive, for learning a deck.
 
 **Live:** https://macflag.github.io/commander-practice/
 
+**Bunny Practice**, for a brand-new player with a Ms. Bumbleflower deck: https://macflag.github.io/commander-practice/bunny/
+It uses the same rules and coach, but a bunny explains every step in plain words, and the opponents can go easy.
+
 Built for an iPhone home screen: open the page in Safari, then Share → Add to Home Screen. It opens with no signal once it
 has been opened with one. On an iPad or a computer it uses the whole window; the Screen setting forces either layout.
 
@@ -17,6 +20,10 @@ has been opened with one. On an iPad or a computer it uses the whole window; the
 - `results.js` keeps every rated hand and turn on the device, finds habits, and makes the text to copy.
 - `app.js`, `index.html` the screens. `worker.js` runs the coach in the background. `sw.js` keeps it working offline; a new
   file has to be added to its list.
+- `bunny.js`, `bunny-play.js`, `bunny-odds.js` the Ms. Bumbleflower deck: its cards, stand-in player and learned odds.
+- `bunny/` the beginner's app. `guide.js` what the bunny says, the lessons, praise, carrots and stickers. `words.js` every card and
+  game word in plain language. `art.js` the drawn characters and moving scenes. `app.js`, `index.html` the screens. `reasons.js`,
+  `pics.js`, `names.js` her additions to the shared files. It has its own `worker.js` and `sw.js`; a new file goes in that list too.
 - `store/` an add-only store for results, off unless the player gives the app its address.
 - `docs/design.md` how it works, what is simplified, and how to add a deck.
 
@@ -24,6 +31,8 @@ has been opened with one. On an iPad or a computer it uses the whole window; the
 `results`, `send`, `combo`, `hint` and `swipe` with the local server running. Run both after any change.
 `SIZE=1920x970` in front plays at another screen size, and `node tests/browser.js shots <folder> 440x863 1180x800` saves
 pictures of every screen and checks that nothing is cut off. `node tests/browser.js offline <address>` checks that it opens with no network. **Try it locally:** `node tools/serve.js`, then http://localhost:8123.
+For Bunny Practice: `node tests/bunny-browser.js first`, `pages`, `oops`, `play three 0.3 150` (sometimes pressing the wrong thing)
+and `shots <folder> 393x852 1440x900`. `offline <address>` needs the published site.
 `tools/coach-check.js` checks that following the coach wins sooner; run it after changing how plays are compared.
 
 Unofficial fan content, not made or approved by Wizards of the Coast. Card pictures load from Scryfall and are not stored
