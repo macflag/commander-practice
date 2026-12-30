@@ -1,6 +1,6 @@
 // Plays whole games by pressing the real buttons. Paste into the browser console, or load it with ?test from tools/serve.js.
 // playScreens(games, trouble) resolves to a short report.
-window.playScreens = async function (games, trouble, seconds) {
+window.playScreens = async function (games, trouble, seconds, deck) {
   const M = MTG, T = n => new Promise(r => setTimeout(r, n)), end = Date.now() + (seconds || 50) * 1000, errs = [], out = []; window.addEventListener('error', e => errs.push(e.message));
   const all = d => [...document.querySelectorAll('[data-do=' + d + ']')].filter(b => !b.disabled), press = (b, what) => { if (!b) throw Error('no button: ' + what + ' in ' + CP.state().view + ' ' + CP.state().G.s.ph); b.click(); };
   const same = (x, y) => { const f = o => JSON.stringify(Object.keys(o).filter(k => o[k] !== undefined).sort().map(k => [k, o[k]])); return f(x) === f(y); }, byArg = a => all('act').find(b => same(JSON.parse(b.dataset.arg), a));
@@ -8,19 +8,19 @@ window.playScreens = async function (games, trouble, seconds) {
   let turns = 0, slow = 0, unrated = 0;
   for (let g = 0; g < games && Date.now() < end; g++) {
     if (CP.state().view !== 'home') press(all('home')[0], 'home'); if ((document.querySelector('.sw').getAttribute('aria-checked') === 'true') !== !!trouble) press(all('trouble')[0], 'trouble');
-    press(all('new')[0], 'new'); if (g % 3 === 2) { press(all('mull')[0], 'mull'); await wait(); press(all('handon')[0], 'handon'); if (g % 6 === 5) { press(all('mull')[0], 'mull'); await wait(); press(all('handon')[0], 'handon'); } }
+    if (deck) press(all('deck').find(b => b.dataset.arg === deck), 'deck ' + deck); press(all('new')[0], 'new'); if (g % 3 === 2) { press(all('mull')[0], 'mull'); await wait(); press(all('handon')[0], 'handon'); if (g % 6 === 5) { press(all('mull')[0], 'mull'); await wait(); press(all('handon')[0], 'handon'); } }
     press(all('keep')[0], 'keep'); await wait(); press(all('handon')[0], 'handon'); while (CP.state().view === 'bottom') press(all('bottom')[0], 'bottom');
     for (let n = 0; n < 600; n++) {
       const st = CP.state(), s = st.G.s; if (st.view === 'over') { out.push(s.over); break; }
       if (st.view === 'review') { const t0 = performance.now(); await wait(); slow = Math.max(slow, performance.now() - t0); turns++; if (/couldn't be rated/.test(document.body.innerText)) unrated++; if (g === 0 && turns === 2) { press(all('redo')[0], 'redo'); continue; } press(all('nextturn')[0], 'nextturn'); continue; }
-      const a = M.PLAY[s.deck].step(s);
+      const a = Object.assign({}, M.PLAY[s.deck].step(s)); if (a.t === 'cast' && !a.f) a.f = 'h';
       if (s.pend.length) press(byArg(a), 'choice ' + JSON.stringify(a));
-      else if (a.t === 'end') press(all('end')[0], 'end'); else if (a.t === 'next' || a.t === 'dmg') press(byArg(a), a.t);
+      else if (a.t === 'end') press(all('end')[0], 'end'); else if (a.t === 'next' || a.t === 'dmg' || a.t === 'combat' || a.t === 'noatk') press(byArg(a), a.t);
       else if (a.t === 'atk') { press(all('attack')[0], 'attack'); a.as.forEach(x => press(all('aim').find(b => b.dataset.arg === x[0] + ',' + x[1]), 'aim')); press(all('doatk')[0], 'doatk'); }
       else {
         if (a.t === 'ab') { let b = all('perm').find(b => b.dataset.arg === String(a.p)); if (!b) { const p = M.byId(s, a.p); b = all('perm').find(b => { const q = M.byId(s, +b.dataset.arg); return q.k === p.k && q.tp === p.tp; }); a.p = +b.dataset.arg; } press(b, 'perm'); }
-        else if (a.t === 'cast' && a.f === 'c') press(all('cmd')[0], 'commander'); else if (a.t === 'cast' && a.f === 't') press(all('topc')[0], 'top card'); else press(all('card').find(b => +b.dataset.arg === a.k), 'card ' + M.CARDS[a.k].n);
-        let b = byArg(a); if (!b) { press(all('targets').find(b => JSON.parse(b.dataset.arg).some(x => same(x, a))), 'targets for ' + JSON.stringify(a)); b = byArg(a); } press(b, JSON.stringify(a));
+        else if (a.t === 'cast' && a.f === 'c') press(all('cmd')[0], 'commander'); else if (a.t === 'cast' && a.f === 't') press(all('topc')[0], 'top card'); else if (a.f === 'e' || a.f === 'f') press(all('zone').find(b => b.dataset.arg === a.k + ',' + a.f), 'zone card ' + M.CARDS[a.k].n); else press(all('card').find(b => +b.dataset.arg === a.k), 'card ' + M.CARDS[a.k].n);
+        let b = byArg(a); for (let z = 0; !b && z < 3; z++) { press(all('targets').find(b => JSON.parse(b.dataset.arg).some(x => same(x, a))), 'targets for ' + JSON.stringify(a)); b = byArg(a); } press(b, JSON.stringify(a));
       }
       if (n % 5 === 0) await T(0);
     }
@@ -52,7 +52,7 @@ window.checkResults = async function (part) {
   await T(300);
   if (part === 1) {
     localStorage.clear(); localStorage.setItem('cp-log', JSON.stringify([{ d: 1798000000000, deck: 'fynn', t: 8, a: 77, tr: 1 }]));
-    const s = M.newGame('fynn', 5, { trouble: 1 }); M.apply(s, { t: 'keep' }); while (s.turn < 5) M.apply(s, M.PLAY.fynn.step(s)); delete s.sp; localStorage.setItem('cp-game', JSON.stringify({ v: 1, s, start: M.clone(s), segs: [{ id: 1, start: M.clone(s), acts: [], states: [], shut: 0, res: null }], hist: [{ t: 1, l: 0, s: 100 }, { t: 2, l: 0.4, s: 64 }], hands: [], undo: [], news: [], log: [], tries: 0 })); return ['ok   an old result and an old game are waiting'];
+    const s = M.newGame('fynn', 5, { trouble: 1 }); M.apply(s, { t: 'keep' }); while (s.turn < 5) M.apply(s, M.PLAY.fynn.step(s)); ['sp', 'later', 'imp', 'fore', 'rd', 'xt', 'xn', 'sc', 'tide', 'once', 'bless', 'nomax'].forEach(f => delete s[f]); s.bf.forEach(p => ['o', 'tok', 'sz', 'st', 'n', 'im', 'my', 'cp'].forEach(f => delete p[f])); localStorage.setItem('cp-game', JSON.stringify({ v: 1, s, start: M.clone(s), segs: [{ id: 1, start: M.clone(s), acts: [], states: [], shut: 0, res: null }], hist: [{ t: 1, l: 0, s: 100 }, { t: 2, l: 0.4, s: 64 }], hands: [], undo: [], news: [], log: [], tries: 0 })); return ['ok   an old result and an old game are waiting'];
   }
   if (part === 2) {
     ok('the old result and the old game\'s scores moved over', R.list.length === 3 && R.list.some(r => r.won === 8) && /Won, turn 8/.test(text()) && /Not finished/.test(text()), R.list);

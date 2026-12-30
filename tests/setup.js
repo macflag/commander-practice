@@ -1,11 +1,11 @@
-const M = require('../engine.js'); for (const f of ['fynn', 'fynn-play', 'brain', 'hands', 'explain', 'results']) require('../' + f + '.js');
+const M = require('../engine.js'); for (const f of ['common', 'fynn', 'pantlaza', 'play-core', 'fynn-play', 'pantlaza-play', 'brain', 'hands', 'explain', 'results']) require('../' + f + '.js');
 const C = M.CARDS, k = n => { if (M.K[n] === undefined) throw Error('no card ' + n); return M.K[n]; };
 /* A position set up by name. bf entries: 'Moss Viper' or ['Moss Viper', {sk: 1}]. Creatures start ready to attack. */
 function table(o) {
-  const s = M.newGame('fynn', o.seed || 7, { trouble: o.trouble }); s.lib = s.lib.concat(s.hand); s.hand = []; const take = n => { const i = s.lib.indexOf(k(n)); if (i < 0) throw Error('not in library: ' + n); s.lib.splice(i, 1); return k(n); };
-  s.hand = (o.hand || []).map(take); s.grave = (o.grave || []).map(take); s.turn = o.turn || 4; s.ph = o.ph || 'm1'; s.life = o.life || 40;
-  for (const b of o.bf || []) { const [n, x] = Array.isArray(b) ? b : [b, {}]; const cmd = k(n) === M.DECKS.fynn.cmd; if (cmd) s.cz = 0; else if (!C[k(n)].tok) take(n); s.bf.push(Object.assign({ i: s.nid++, k: k(n), tp: 0, sk: 0, c: 0, m: 0, at: 0, pw: 0, tg: 0, kw: 0, an: 0, dm: 0 }, x)); }
-  (o.top || []).slice().reverse().forEach(n => { take(n); s.lib.push(k(n)); }); s.kt = o.known || 0; (o.poison || []).forEach((p, i) => { s.opp[i].p = p; }); (o.cr || []).forEach((n, i) => { s.opp[i].cr = Array(n).fill(2); }); (o.ar || []).forEach((n, i) => { s.opp[i].ar = n; }); return s;
+  const s = M.newGame(o.deck || 'fynn', o.seed || 7, { trouble: o.trouble }); s.lib = s.lib.concat(s.hand); s.hand = []; const take = n => { const i = s.lib.indexOf(k(n)); if (i < 0) throw Error('not in library: ' + n); s.lib.splice(i, 1); return k(n); };
+  s.hand = (o.hand || []).map(take); s.grave = (o.grave || []).map(take); s.turn = o.turn || 4; s.rd = s.turn - 1; s.ph = o.ph || 'm1'; s.life = o.life || 40;
+  for (const b of o.bf || []) { const [n, x] = Array.isArray(b) ? b : [b, {}]; const cmd = k(n) === M.DECKS[s.deck].cmd; if (cmd) s.cz = 0; else if (!C[k(n)].tok) take(n); s.bf.push(Object.assign({ i: s.nid++, k: k(n), o: k(n), tp: 0, sk: 0, c: 0, m: 0, at: 0, pw: 0, tg: 0, kw: 0, an: 0, dm: 0, tok: 0, sz: 0, st: 0, n: 0, im: null, my: 0, cp: 0 }, x)); }
+  (o.top || []).slice().reverse().forEach(n => { take(n); s.lib.push(k(n)); }); s.kt = o.known || 0; (o.poison || []).forEach((p, i) => { s.opp[i].p = p; }); (o.cr || []).forEach((n, i) => { s.opp[i].cr = Array(n).fill(2); }); (o.left || []).forEach((n, i) => { s.opp[i].l = n; }); (o.ar || []).forEach((n, i) => { s.opp[i].ar = n; }); return s;
 }
 const id = (s, n, j = 0) => s.bf.filter(p => p.k === k(n))[j].i, has = (s, n) => s.bf.some(p => p.k === k(n)), inHand = (s, n) => s.hand.includes(k(n)), poison = s => s.opp.map(o => o.p);
 const F = n => Array(n).fill('Forest'), cast = (s, n, x) => M.apply(s, Object.assign({ t: 'cast', k: k(n), f: 'h' }, x)), atk = (s, as) => { M.apply(s, { t: 'atk', as }); if (s.ph === 'cb') M.apply(s, { t: 'dmg' }); return s; };

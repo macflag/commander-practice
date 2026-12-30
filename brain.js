@@ -10,26 +10,26 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
 
   // ---- how good a finished trial is: turns until the table is out, lower is better
   /* 60% is the turn the last opponent goes out, 40% the average turn they go out. Life lost counts a little. */
-  B.cost = function (s, rate) {
-    var last = 0, sum = 0, n = s.opp.length, t = s.turn, left = s.opp.filter(function (o) { return !o.out; }).sort(function (a, b) { return b.p - a.p; });
+  B.cost = function (s) {
+    var P = M.PLAY[s.deck], need = P.need || function (z, o) { return 10 - o.p; }, last = 0, sum = 0, n = s.opp.length, t = M.when(s), left = s.opp.filter(function (o) { return !o.out; }).map(function (o) { return need(s, o); }).sort(function (a, c) { return a - c; });
     s.opp.forEach(function (o) { if (o.out) { sum += o.out; if (o.out > last) last = o.out; } });
-    if (left.length) { var r = rate(s) + 2, at = t + 0.5; left.forEach(function (o) { at += Math.min(8, Math.max(0.3, (10 - o.p) / r)); sum += at; last = Math.max(last, at); }); }
-    var lost = Math.max(0, 40 - s.life), v = 0.6 * last + 0.4 * sum / n + lost * 0.01 + Math.max(0, 20 - s.life) * 0.04;
+    if (left.length) { var r = P.rate(s) + (P.base || 2), at = t + 0.5; left.forEach(function (x) { at += Math.min(8, Math.max(0.3, x / r)); sum += at; last = Math.max(last, at); }); }
+    var lost = Math.max(0, 40 - s.life), v = 0.6 * last + 0.4 * sum / n + lost * 0.01 + Math.max(0, 20 - s.life) * 0.04 + (s.xc || 0);
     return s.over < 0 ? v + 10 : v;
   };
   /* Take action a from s, then let the quick player finish. */
   B.trial = function (s, a, seed) {
-    var P = M.PLAY[s.deck], t = M.clone(s), stop = s.turn + B.GO, n = 0; M.reshuffleUnseen(t, seed);
+    var P = M.PLAY[s.deck], t = M.clone(s), stop = s.turn + (P.go || B.GO), n = 0; M.reshuffleUnseen(t, seed);
     if (a) M.apply(t, a);
     while (!t.over && t.turn < stop && n++ < 1200) M.apply(t, P.step(t));
-    return B.cost(t, P.rate);
+    return B.cost(t);
   };
 
   // ---- telling positions apart
   function key(s) {
-    var late = s.ph !== 'm1' && s.ph !== 'cb', raw = s.pend.length || s.atk;
-    var bf = s.bf.map(function (p) { return p.k + '.' + p.tp + (p.sk ? 's' : '') + (p.c || '') + (p.m ? 'm' + p.m : '') + (p.at ? 'a' + (M.byId(s, p.at) || {}).k : '') + (late ? '' : '.' + p.pw + '.' + p.kw + '.' + p.an) + (raw ? '#' + p.i : ''); }).sort().join(',');
-    return s.ph + s.went + s.ld + s.cz + s.tax + s.rev + '|' + s.life + '|' + s.hand.slice().sort().join(',') + '|' + bf + '|' + s.opp.map(function (o) { return o.out ? 'x' : o.p + '/' + o.l + '/' + o.cr.length + o.ar; }).join(',') + '|' + s.pool.join('') + '|' + s.grave.slice().sort().join(',') + '|' + s.lib.slice(s.lib.length - s.kt).join(',') + '|' + (raw ? JSON.stringify([s.pend, s.atk]) : '');
+    var late = s.ph !== 'm1' && s.ph !== 'cb' && s.ph !== 'da' && s.ph !== 'bc', raw = s.pend.length || s.atk;
+    var bf = s.bf.map(function (p) { return p.k + (p.k !== p.o ? 'o' + p.o : '') + (p.sz ? 'z' + p.sz : '') + (p.st ? 't' + p.st : '') + (p.n ? 'n' + p.n : '') + (p.im && p.im.length ? 'i' + p.im.join('_') : '') + '.' + p.tp + (p.sk ? 's' : '') + (p.c || '') + (p.m ? 'm' + p.m : '') + (p.at ? 'a' + (M.byId(s, p.at) || {}).k : '') + (late ? '' : '.' + p.pw + '.' + p.kw + '.' + p.an) + (raw ? '#' + p.i : ''); }).sort().join(',');
+    return s.ph + s.went + s.ld + s.cz + s.tax + s.rev + '.' + s.once + '.' + s.xt + '.' + s.tide + '.' + s.sc + (s.dr.length ? 'd' : '') + '|' + (s.imp.length ? s.imp.slice().sort().join(',') : '') + (s.fore.length ? 'f' + s.fore.join(';') : '') + '|' + s.life + '|' + s.hand.slice().sort().join(',') + '|' + bf + '|' + s.opp.map(function (o) { return o.out ? 'x' : o.p + '/' + o.l + '/' + o.cr.length + o.ar; }).join(',') + '|' + s.pool.join('') + '|' + s.grave.slice().sort().join(',') + '|' + s.lib.slice(s.lib.length - s.kt).join(',') + '|' + (raw ? JSON.stringify([s.pend, s.atk]) : '');
   }
   function actKey(a) { return a.t === 'atk' ? 'atk' + JSON.stringify(a.as.slice().sort(function (x, y) { return x[0] - y[0]; })) : JSON.stringify(a); }
   function leafKey(s, a) { return key(s) + '>' + actKey(a); }
@@ -59,11 +59,11 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     var P = M.PLAY[start.deck], seen = {}, leaves = {}, list = [], root = { s: start, up: null, a: null, d: 0, late: 0 }, q = [root], i = 0;
     seen[key(start)] = root;
     function leaf(node, a) { var lk = leafKey(node.s, a); if (!leaves[lk]) { leaves[lk] = { node: node, s: node.s, a: a, key: lk, sum: 0, n: 0 }; list.push(leaves[lk]); } }
-    while (i < q.length && i < B.NODES) {
+    var cap = M.PLAY[start.deck].nodes || B.NODES; while (i < q.length && i < cap) {
       var node = q[i++], s = node.s;
       moves(s).forEach(function (a) {
         var r = shows(s, a); if (r.end) { leaf(node, a); return; }
-        var kk = key(r.t), late = node.late + (a.t === 'cast' && s.ph === 'm2' ? 1 : 0), old = seen[kk];
+        var kk = key(r.t), late = node.late + (a.t === 'cast' && s.ph === 'm2' && !(M.DECKS[s.deck].goal !== 'poison') ? 1 : 0), old = seen[kk];
         if (old) { if (old.d === node.d + 1 && late > old.late) { old.up = node; old.a = a; old.late = late; } return; } // same result: show creatures cast after the attack
         var nn = seen[kk] = { s: r.t, up: node, a: a, d: node.d + 1, late: late }; q.push(nn);
       });
@@ -81,8 +81,9 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   /* Compare everything, a few trials each at first, then more for the ones still in the running. */
   B.analyze = function (start, effort) {
     start = M.clone(start); // the caller may go on playing
-    var e = effort || 1, r = lines(start), l = r.list, base = 1000003;
+    var e = (effort || 1) * (M.PLAY[start.deck].effort || 1), r = lines(start), l = r.list, base = 1000003;
     var rounds = [[5, 90], [20, 30], [70, 12], [200, 6], [500, 6]];
+    if (l.length > 260) { l.forEach(function (x) { more(x, 1, base); }); l.sort(function (a, b) { return mean(a) - mean(b); }); l = l.slice(0, 260); }
     for (var i = 0; i < rounds.length && l.length > 1; i++) {
       var n = Math.max(4, Math.round(rounds[i][0] * e)); l.forEach(function (x) { more(x, n, base); });
       l.sort(function (a, b) { return mean(a) - mean(b); }); l = l.slice(0, rounds[i][1]);

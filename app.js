@@ -5,8 +5,11 @@
   var PIC = 'https://cards.scryfall.io/normal/front/';
   var DECKS = [
     { id: 'fynn', n: 'Fynn', t: 'Mono-green poison. Learn this one first.', pic: 'Fynn, the Fangbearer' },
-    { id: 'pantlaza', n: 'Pantlaza', t: 'Dinosaurs. Not built yet, it\'s next.', soon: 1 },
-    { id: 'kefnet', n: 'Kefnet', t: 'Extra turns. Not built yet, it\'s last.', soon: 1 }];
+    { id: 'pantlaza', n: 'Pantlaza', t: 'Dinosaurs that bring free cards.', pic: 'Pantlaza, Sun-Favored' },
+    { id: 'kefnet', n: 'Kefnet', t: 'Extra turns and combos. The hardest one.', pic: 'God-Eternal Kefnet' }];
+  DECKS.forEach(function (d) { if (!M.DECKS[d.id] || !M.PLAY[d.id]) { d.soon = 1; d.pic = ''; d.t = 'Not built yet.'; } });
+  function D() { return M.DECKS[G.s.deck]; }
+  function myDeck() { var d = set.deck || 'fynn'; return M.DECKS[d] && M.PLAY[d] ? d : 'fynn'; }
   var set = load('cp-set', { tr: 0 }), G = load('cp-game', null), view = 'home', sheet = null, tab = null, jobs = {}, quick = null, sure = 0;
 
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } }
@@ -67,7 +70,7 @@
   /* Once every part of a turn is rated, keep it. Each try is kept; only the first counts. */
   function logTurn() {
     if (!G || !G.fin || !G.segs.length || G.segs.some(function (g) { return !g.res; })) return; var id = G.start.turn + '.' + G.tries; if (G.kept === id) return; G.kept = id; save();
-    var s = G.start, l = total(); R.add({ kind: 'turn', game: G.gid, deck: s.deck, tr: s.tr, turn: s.turn, redo: G.tries, score: X.score(l), loss: +l.toFixed(3), hand: names(s.hand), table: s.bf.length ? names(s.bf.map(function (p) { return p.k; })) : '', life: s.life, poison: s.opp.map(function (o, i) { return M.OPP[i] + ' ' + (o.out ? 'out' : o.p); }).join(', '),
+    var s = G.start, l = total(); R.add({ kind: 'turn', game: G.gid, deck: s.deck, tr: s.tr, turn: s.turn, redo: G.tries, score: X.score(l), loss: +l.toFixed(3), hand: names(s.hand), table: s.bf.length ? names(s.bf.map(function (p) { return p.k; })) : '', life: s.life, poison: s.opp.map(function (o, i) { return M.OPP[i] + ' ' + (o.out ? 'out' : D().goal === 'poison' ? o.p : o.l + ' life'); }).join(', '),
       parts: G.segs.map(function (g) { var r = g.res; return { you: r.you, best: r.loss > 0 ? r.best : [], why: r.why, kinds: r.kinds || [], missed: r.missed || [], loss: +r.loss.toFixed(3), more: r.more, ev: r.ev || '', err: r.err ? 1 : 0 }; }) });
   }
   function logHand(kind, s, kept, r) { R.add({ kind: kind, game: kind === 'hand' ? G.gid : '', deck: s.deck, tr: s.tr, hand: names(s.hand.slice().sort(byCost)), lands: landsIn(s.hand), mul: s.mul, kept: kept, keep: r.keep, close: r.close, score: r.score, loss: +r.loss.toFixed(3), inTen: r.inTen, why: r.why }); }
@@ -79,7 +82,7 @@
   }
 
   // ---- playing
-  function newGame() { G = { v: 1, s: M.newGame(set.deck || 'fynn', (Math.random() * 2147483647) | 0, { trouble: set.tr }), segs: [], hist: [], hands: [], undo: [], news: [], log: [], tries: 0, gid: gid() }; view = 'hand'; sheet = null; save(); draw(); }
+  function newGame() { G = { v: 1, s: M.newGame(myDeck(), (Math.random() * 2147483647) | 0, { trouble: set.tr }), segs: [], hist: [], hands: [], undo: [], news: [], log: [], tries: 0, gid: gid() }; view = 'hand'; sheet = null; save(); draw(); }
   function seg() { return G.segs[G.segs.length - 1]; }
   function openSeg() { var g = { id: ++nid, start: plain(G.s), acts: [], states: [], shut: 0, res: null, before: G.news.slice(-3) }; G.segs.push(g); ask({ cmd: 'look', id: g.id, start: g.start }); }
   function shut(g) { g.shut = 1; ask({ cmd: 'rate', id: g.id, start: g.start, you: { acts: g.acts, states: g.states } }, function (r, err) { g.res = r || { loss: 0, you: [], best: [], why: [], err: err || 1 }; save(); logTurn(); if (view === 'review') draw(); }); }
@@ -132,7 +135,7 @@
 
   // ---- ten hands
   function quickStart() { quick = { n: 0, list: [], s: null }; view = 'quick'; quickDeal(); }
-  function quickDeal() { quick.s = M.newGame('fynn', (Math.random() * 2147483647) | 0, { trouble: 1 }); tab = null; draw(); }
+  function quickDeal() { quick.s = M.newGame(myDeck(), (Math.random() * 2147483647) | 0, { trouble: 1 }); tab = null; draw(); }
   function quickPick(kept) { tab = { wait: 1, kept: kept }; draw(); ask({ cmd: 'hand', id: ++nid, s: plain(quick.s), kept: kept }, function (r) { tab = { r: r, kept: kept }; if (r) logHand('quick', quick.s, kept, r); quick.list.push({ ok: !!r && r.loss === 0, s: r ? r.score : 0, hand: quick.s.hand.slice(), kept: kept }); draw(); }); }
   function quickNext() { quick.n++; if (quick.n >= 10) { tab = null; view = 'quickdone'; draw(); } else quickDeal(); }
 
@@ -145,14 +148,14 @@
   function home() {
     var log = R.games(R.list).slice(-5).reverse();
     return '<div class="scroll text"><h1>Commander Practice</h1><p class="mut">Play a deck alone. After each turn you see how you did and what the best play was.</p><div class="stack">' +
-      (G && !G.logged ? btn('resume', 'Carry on: turn ' + Math.max(1, G.s.turn), 'go') : '') +
-      '<div class="decks">' + DECKS.map(function (d) { var on = (set.deck || 'fynn') === d.id; return '<button class="deck' + (on ? ' on' : '') + '" data-do="deck" data-arg="' + d.id + '"' + (d.soon ? ' disabled' : '') + '>' + (d.pic ? card(M.K[d.pic]) : '<span class="card"><span>' + d.n + '</span></span>') + '<span><b>' + d.n + '</b><span class="mut sm">' + d.t + '</span></span></button>'; }).join('') + '</div>' +
+      (G && !G.logged ? btn('resume', 'Carry on with ' + D().sn + ': turn ' + Math.max(1, G.s.turn), 'go') : '') +
+      '<div class="decks">' + DECKS.map(function (d) { var on = myDeck() === d.id; return '<button class="deck' + (on ? ' on' : '') + '" data-do="deck" data-arg="' + d.id + '"' + (d.soon ? ' disabled' : '') + '>' + (d.pic ? card(M.K[d.pic]) : '<span class="card"><span>' + d.n + '</span></span>') + '<span><b>' + d.n + '</b><span class="mut sm">' + d.t + '</span></span></button>'; }).join('') + '</div>' +
       '<button class="sw" role="switch" aria-checked="' + !!set.tr + '" data-do="trouble"><span>Trouble<br><span class="mut sm">Now and then someone removes a creature or clears the board</span></span><i></i></button>' +
       '<button class="sw" role="switch" aria-checked="' + (!!set.send && !!set.addr) + '" data-do="sendsw"><span>Send results to Claude<br><span class="mut sm" id="sendnote">' + esc(sendNote()) + '</span></span><i></i></button>' +
       '<div class="sw"><span>Screen</span><span class="seg">' + [['auto', 'Automatic'], ['phone', 'Phone'], ['big', 'Big']].map(function (o) { return '<button class="' + ((set.scr || 'auto') === o[0] ? 'on' : '') + '" data-do="screen" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>' +
       '<div class="row">' + btn('new', 'New game', G && !G.logged ? '' : 'go') + btn('quick', 'Rate ten hands') + '</div>' + (R.list.length ? btn('habits', 'Your habits') : '') + '</div>' +
       (log.length ? '<h3>Your last games</h3>' + gameTable(log) : '') +
-      '<h3>How it works</h3><div class="sm mut"><p>The coach lists the sensible ways to play your turn, then finishes the game from each one hundreds of times with random draws. The best play is the one that knocks out the whole table soonest, with some credit for knocking players out early and for keeping your life up.</p><p>It never looks at your next card. It only knows what you know.</p><p>Ann, Bob and Cal build a plain board so your cards have targets. They never attack, block or answer you, so cards that get past blockers or stop an attack do nothing here.</p><p>Vorinclex doubles Fynn\'s poison in this app. No official ruling confirms that, so agree on it with your table.</p><p>Card pictures come from Scryfall. This is unofficial fan content, not made or approved by Wizards of the Coast.</p></div></div>';
+      '<h3>How it works</h3><div class="sm mut"><p>The coach lists the sensible ways to play your turn, then finishes the game from each one hundreds of times with random draws. The best play is the one that knocks out the whole table soonest, with some credit for knocking players out early and for keeping your life up.</p><p>It never looks at your next card. It only knows what you know.</p><p>Ann, Bob and Cal build a plain board so your cards have targets, and each casts one spell a round. They never attack, block or answer you, so cards that get past blockers or stop an attack do nothing here.</p><p>Vorinclex doubles Fynn\'s poison in this app. No official ruling confirms that, so agree on it with your table.</p><p>Card pictures come from Scryfall. This is unofficial fan content, not made or approved by Wizards of the Coast.</p></div></div>';
   }
 
   function sevenView(s, act) { return '<div class="seven">' + s.hand.slice().sort(byCost).map(function (k) { return '<button data-do="see" data-arg="' + k + '" aria-label="' + esc(C[k].n) + '">' + card(k) + '</button>'; }).join('') + '</div>'; }
@@ -165,48 +168,50 @@
   function ring(n) { return '<div class="ring" style="--v:' + n + ';--c:' + (n >= 75 ? 'var(--go)' : n >= 55 ? 'var(--warn)' : 'var(--bad)') + '" role="img" aria-label="' + n + ' out of 100"><b>' + n + '</b></div>'; }
   function handView() {
     var s = G.s, m = s.mul, how = m === 0 ? 'Your first new hand is free.' : m === 1 ? 'That was the free one. Next time you\'d go down to six cards.' : 'If you keep, you put ' + many(m - 1, 'card') + ' on the bottom.';
-    return head('Opening hand') + '<div class="scroll"><p class="mut">' + how + ' Fynn is always available. Tap a card to read it.</p>' + (tab && !tab.wait ? verdict(tab) : '') + sevenView(s) + '</div><div class="foot">' + (tab ? (tab.wait ? btn('', 'Rating your choice…', 'go wait', undefined, 1) : btn('handon', tab.kept ? (m > 1 ? 'Go on' : 'Start turn 1') : 'Deal a new hand', 'go')) : btn('mull', 'New hand', '', undefined, m >= 4) + btn('keep', 'Keep', 'go')) + '</div>';
+    return head('Opening hand') + '<div class="scroll"><p class="mut">' + how + ' ' + D().sn + ' is always available. Tap a card to read it.</p>' + (tab && !tab.wait ? verdict(tab) : '') + sevenView(s) + '</div><div class="foot">' + (tab ? (tab.wait ? btn('', 'Rating your choice…', 'go wait', undefined, 1) : btn('handon', tab.kept ? (m > 1 ? 'Go on' : 'Start turn 1') : 'Deal a new hand', 'go')) : btn('mull', 'New hand', '', undefined, m >= 4) + btn('keep', 'Keep', 'go')) + '</div>';
   }
   function bottomView() { return head('Opening hand') + '<div class="scroll"><h2>' + esc(M.ask(G.s)) + '</h2><div class="pick">' + M.legal(G.s).map(function (a, i) { return '<button data-do="bottom" data-arg="' + i + '">' + card(a.k) + '</button>'; }).join('') + '</div></div>'; }
   function quickView() {
-    return head('Hand ' + (quick.n + 1) + ' of 10') + '<div class="scroll"><p class="mut">Fynn. Would you keep this as your first seven?</p>' + (tab && !tab.wait ? verdict(tab) : '') + sevenView(quick.s) + '</div><div class="foot">' + (tab ? (tab.wait ? btn('', 'Rating your choice…', 'go wait', undefined, 1) : btn('qnext', quick.n === 9 ? 'See how you did' : 'Next hand', 'go')) : btn('qmull', 'New hand') + btn('qkeep', 'Keep', 'go')) + '</div>';
+    return head('Hand ' + (quick.n + 1) + ' of 10') + '<div class="scroll"><p class="mut">' + M.DECKS[quick.s.deck].sn + '. Would you keep this as your first seven?</p>' + (tab && !tab.wait ? verdict(tab) : '') + sevenView(quick.s) + '</div><div class="foot">' + (tab ? (tab.wait ? btn('', 'Rating your choice…', 'go wait', undefined, 1) : btn('qnext', quick.n === 9 ? 'See how you did' : 'Next hand', 'go')) : btn('qmull', 'New hand') + btn('qkeep', 'Keep', 'go')) + '</div>';
   }
   function quickDone() {
     var ok = quick.list.filter(function (x) { return x.ok; }).length;
     return head('Ten hands') + '<div class="scroll text"><div class="rate">' + ring(average(quick.list)) + '<div><h2>' + ok + ' of 10 right</h2><div class="mut sm">Close calls count as right either way.</div></div></div><table class="hist"><tr><th>Hand</th><th>You</th><th>Rating</th></tr>' +
-      quick.list.map(function (x) { var l = x.hand.filter(function (k) { return C[k].ty & 1; }).length, o = x.hand.filter(function (k) { return (C[k].ty & 2) && C[k].c.tot === 1; }).length; return '<tr><td>' + many(l, 'land') + ', ' + many(o, 'one-mana creature') + '</td><td>' + (x.kept ? 'Kept' : 'New hand') + '</td><td>' + x.s + '</td></tr>'; }).join('') + '</table><p></p><div class="row">' + btn('home', 'Home') + btn('quick', 'Ten more', 'go') + '</div></div>';
+      quick.list.map(function (x) { var l = x.hand.filter(function (k) { return C[k].ty & 1; }).length; return '<tr><td>' + many(l, 'land') + '</td><td>' + (x.kept ? 'Kept' : 'New hand') + '</td><td>' + x.s + '</td></tr>'; }).join('') + '</table><p></p><div class="row">' + btn('home', 'Home') + btn('quick', 'Ten more', 'go') + '</div></div>';
   }
   function head(t, right) { return '<div class="top"><button data-do="home" aria-label="Home">‹ Home</button><span class="sp"></span><b>' + t + '</b><span class="sp"></span>' + (right || '<span style="min-width:44px"></span>') + '</div>'; }
 
   function opps(s) {
     return '<div class="opps">' + s.opp.map(function (o, i) {
-      var p = Math.min(10, o.p), u = ''; for (var j = 0; j < 10; j++) u += '<u class="' + (j < p ? (p >= 7 ? 'w' : 'f') : '') + '"></u>';
-      return '<div class="opp' + (o.out ? ' out' : '') + '"><div class="n"><span>' + M.OPP[i] + '</span><span>' + (o.out ? 'Out' : o.p) + '</span></div><div class="pips" role="img" aria-label="' + o.p + ' of 10 poison">' + u + '</div><small>' + (o.out ? 'Turn ' + o.out : many(o.cr.length, 'creature') + (o.ar ? ', 1 artifact' : '')) + '</small></div>';
+      var tox = D().goal === 'poison', p = tox ? Math.min(10, o.p) : 10 - Math.ceil(Math.max(0, Math.min(40, o.l)) / 4), u = ''; for (var j = 0; j < 10; j++) u += '<u class="' + (j < p ? (p >= 7 ? 'w' : 'f') : '') + '"></u>';
+      return '<div class="opp' + (o.out ? ' out' : '') + '"><div class="n"><span>' + M.OPP[i] + '</span><span>' + (o.out ? 'Out' : tox ? o.p : o.l) + '</span></div><div class="pips" role="img" aria-label="' + (tox ? o.p + ' of 10 poison' : o.l + ' life left') + '">' + u + '</div><small>' + (o.out ? 'Turn ' + o.out : many(o.cr.length, 'creature') + (o.ar ? ', 1 artifact' : '')) + '</small></div>';
     }).join('') + '</div>';
   }
   function permView(s, ps, legal) {
     var p = ps[0], d = C[p.k], act = legal.some(function (a) { return a.t === 'ab' && ps.some(function (q) { return q.i === a.p; }); }), cr = M.isCreature(p), sub = [];
-    if (cr && p.sk && !(M.kws(s, p) & 8)) sub.push('new'); if (p.at) { var at = M.byId(s, p.at); if (at) sub.push('on ' + C[at.k].sn); } if (p.c) sub.push('+' + p.c); if (p.tp) sub.push('tapped');
+    if (cr && p.sk && !(M.kws(s, p) & 8)) sub.push('new'); if (p.at) { var at = M.byId(s, p.at); if (at) sub.push('on ' + C[at.k].sn); } if (p.c) sub.push('+' + p.c); if (p.st && p.tp) sub.push('stunned'); else if (p.tp) sub.push('tapped'); if (p.tok && !C[p.k].tok) sub.push('copy'); if (p.im && p.im.length) sub.push(d.engine ? p.im.map(function (x) { return C[x].sn; }).join(', ') : 'hidden card'); if ((d.ty & 64) || d.counts) sub.push((d.counts || 'loyalty') + ' ' + p.n);
     return '<button class="perm' + ((d.ty & 1) && !cr ? ' land' : '') + (p.tp ? ' tp' : '') + (act ? ' act' : '') + '" data-do="perm" data-arg="' + ps[0].i + '" aria-label="' + esc(d.n) + (ps.length > 1 ? ', ' + ps.length : '') + (p.tp ? ', tapped' : '') + '">' + (ps.length > 1 ? '<i class="tag">×' + ps.length + '</i>' : '') + card(p.k) + (cr ? '<i class="pt">' + M.power(s, p) + '/' + M.tough(s, p) + '</i>' : '') + '<em>' + esc(sub.join(', ')) + '</em></button>';
   }
-  function groups(s, f) { var m = {}, o = []; s.bf.filter(f).forEach(function (p) { var k = [p.k, p.tp, p.sk, p.c, p.at, p.an, p.pw, M.isCreature(p) && s.bf.some(function (q) { return q.at === p.i; }) ? p.i : ''].join(); if (!m[k]) { m[k] = []; o.push(m[k]); } m[k].push(p); }); return o; }
+  function groups(s, f) { var m = {}, o = []; s.bf.filter(f).forEach(function (p) { var k = [p.k, p.o, p.tok, p.sz, p.st, p.n, p.im ? p.im.join('_') : '', p.tp, p.sk, p.c, p.at, p.an, p.pw, M.isCreature(p) && s.bf.some(function (q) { return q.at === p.i; }) ? p.i : ''].join(); if (!m[k]) { m[k] = []; o.push(m[k]); } m[k].push(p); }); return o; }
   function playView() {
-    var s = G.s, L = s.pend.length ? [] : M.legal(s), can = {}, main = s.ph === 'm1' || s.ph === 'm2', mana = M.manaLeft(s), keep = main ? heldMana() : 0, must = s.ph === 'm1' ? M.mustAttack(s) : [], atk = L.filter(function (a) { return a.t === 'atk'; })[0], end = L.filter(function (a) { return a.t === 'end'; })[0];
-    L.forEach(function (a) { if ((a.t === 'cast' && a.f === 'h') || a.t === 'land' || a.t === 'hab') can[a.k] = 1; });
+    var s = G.s, L = s.pend.length ? [] : M.legal(s), can = {}, main = s.ph === 'm1' || s.ph === 'm2', mana = M.manaLeft(s), keep = main ? heldMana() : 0, must = s.ph === 'm1' ? M.mustAttack(s) : [], atk = L.filter(function (a) { return a.t === 'atk' || a.t === 'combat'; })[0], end = L.filter(function (a) { return a.t === 'end'; })[0];
+    L.forEach(function (a) { if ((a.t === 'cast' && a.f === 'h') || (a.t === 'land' && a.f !== 'e') || a.t === 'hab') can[a.k] = 1; });
     var top = s.kt && s.bf.some(function (p) { return C[p.k].peek; }) ? s.lib[s.lib.length - 1] : -1, cmdOk = L.some(function (a) { return a.t === 'cast' && a.f === 'c'; }), z = '';
     function tiles(f) { return groups(s, f).map(function (ps) { return permView(s, ps, L); }).join(''); }
     function zone(t) { return t ? '<div class="zone">' + t + '</div>' : ''; }
-    z += zone(tiles(M.isCreature)) + zone((s.cz ? '<button class="perm' + (cmdOk ? ' act' : '') + '" data-do="cmd" aria-label="Fynn, your commander, not in play">' + card(M.DECKS[s.deck].cmd) + '<em>commander</em></button>' : '') + tiles(function (p) { return !M.isCreature(p) && !(C[p.k].ty & 1); }) + tiles(function (p) { return !M.isCreature(p) && (C[p.k].ty & 1); }));
+    z += zone(tiles(M.isCreature)) + zone((s.cz ? '<button class="perm' + (cmdOk ? ' act' : '') + '" data-do="cmd" aria-label="' + esc(D().sn) + ', your commander, not in play">' + card(M.DECKS[s.deck].cmd) + '<em>commander</em></button>' : '') + tiles(function (p) { return !M.isCreature(p) && !(C[p.k].ty & 1); }) + tiles(function (p) { return !M.isCreature(p) && (C[p.k].ty & 1); }));
     var bar;
     if (s.ph === 'ot') bar = btn('act', 'Go to my next turn', 'go', JSON.stringify({ t: 'next' }));
     else if (s.ph === 'cb') bar = btn('act', 'Deal damage', 'go', JSON.stringify({ t: 'dmg' }));
-    else bar = (atk ? btn('attack', 'Attack', 'go') : '') + btn('end', !end && must.length ? esc(C[must[0].k].sn) + ' has to attack' : 'End turn', atk ? '' : 'go', undefined, !end);
-    var phase = s.ph === 'ot' ? 'Just before your next turn. You have ' + mana + ' mana for flash, instants and abilities.' : s.ph === 'cb' ? 'You\'re attacking. Tap Wasteland Viper to use it now, or deal damage.' : s.ph === 'm1' ? 'Your turn' + (atk ? ', before attacking' : '') : 'Your turn, after attacking';
+    else if (s.ph === 'da') bar = (atk ? btn('attack', 'Attack', 'go') : '') + (L.some(function (a) { return a.t === 'noatk'; }) ? btn('act', 'No attack', atk ? '' : 'go', JSON.stringify({ t: 'noatk' })) : '');
+    else bar = (atk ? btn(atk.t === 'combat' ? 'act' : 'attack', atk.t === 'combat' ? 'Go to combat' : 'Attack', 'go', atk.t === 'combat' ? JSON.stringify({ t: 'combat' }) : undefined) : '') + btn('end', !end && must.length ? esc(C[must[0].k].sn) + ' has to attack' : 'End turn', atk ? '' : 'go', undefined, !end);
+    var phase = s.ph === 'ot' ? 'Just before your next turn. You have ' + mana + ' mana for flash, instants and abilities.' : s.ph === 'cb' ? 'You\'re attacking. Tap a card to use it now, or deal damage.' : s.ph === 'da' ? 'Combat: choose your attackers' : s.ph === 'm1' ? 'Your turn' + (atk ? ', before attacking' : '') : 'Your turn, after attacking';
     var news = G.news.filter(function (t) { return t[0] !== '—' && t.indexOf('You keep') !== 0; }).slice(-3).join(' ');
     return '<div class="play' + (wide() ? ' wide' : '') + '"><div class="top"><button data-do="home" aria-label="Home">‹</button><b>Turn ' + s.turn + '</b><span class="mut sm">' + s.life + ' life</span><span class="sp"></span>' + (G.undo.length ? '<button data-do="undo">Undo</button>' : '') + '<button data-do="more">More</button></div>' + opps(s) +
       '<div class="news">' + (wide() ? '<p><b>' + esc(phase) + '</b></p>' + G.log.slice(-16).map(function (t) { return t[0] === '—' ? '<b>' + esc(t.replace(/—/g, '').trim()) + '</b>' : '<p>' + esc(t) + '</p>'; }).join('') : s.ph === 'ot' ? '<b class="now">' + esc(phase) + '</b>' : esc(news || phase)) + '</div><div class="board">' + z + (s.bf.length ? '' : '<div class="empty">Tap a land in your hand to start.</div>') + '</div>' +
       '<div class="bar"><div class="mana">' + (mana - keep) + ' mana<small>' + (keep ? '+' + keep + ' saved' : s.ph === 'm1' && news ? 'before attacking' : s.ph === 'm2' ? 'after attacking' : 'ready') + '</small></div>' + bar + '</div>' +
       '<div class="hand">' + (top >= 0 ? '<button class="' + (L.some(function (a) { return a.f === 't'; }) ? 'act' : '') + '" data-do="topc" aria-label="Top of your library: ' + esc(C[top].n) + '">' + card(top) + '</button>' : '') +
+      ['imp', 'fore'].map(function (zn) { return (s[zn] || []).map(function (e) { var k = zn === 'imp' ? e : e[0], f = zn === 'imp' ? 'e' : 'f'; return '<button class="' + (L.some(function (a) { return a.k === k && a.f === f; }) ? 'act' : '') + '" data-do="zone" data-arg="' + k + ',' + f + '" aria-label="' + esc(C[k].n) + '">' + card(k) + '<i class="later">' + (f === 'e' ? 'this turn' : 'set aside') + '</i></button>'; }).join(''); }).join('') +
       s.hand.slice().sort(byCost).map(function (k) { return '<button class="' + (can[k] ? 'act' : '') + '" data-do="card" data-arg="' + k + '" aria-label="' + esc(C[k].n) + (keep && held().indexOf(k) >= 0 ? ', saved' : '') + '">' + card(k) + (keep && held().indexOf(k) >= 0 ? '<i class="later">saved</i>' : '') + '</button>'; }).join('') + '</div></div>';
   }
 
@@ -225,7 +230,7 @@
     if (G.tries) o += '<p class="mut sm">Your first try is the one that counts in the game\'s average.</p>';
     return o + '</div><div class="foot">' + btn('redo', 'Redo the turn') + btn('nextturn', s.over ? 'See the game' : 'Turn ' + (s.turn + 1), 'go') + '</div>';
   }
-  function list(t, a, cls, gain, more) { return '<div class="cmp ' + cls + '"><h4><span>' + t + '</span>' + (gain ? '<span>' + gain + ' poison</span>' : '') + '</h4><ol>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (more ? '<li class="mut">See what you drew, then decide</li>' : '') + '</ol></div>'; }
+  function list(t, a, cls, gain, more) { return '<div class="cmp ' + cls + '"><h4><span>' + t + '</span>' + (gain ? '<span>' + gain + (D().goal === 'poison' ? ' poison' : ' damage') + '</span>' : '') + '</h4><ol>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (more ? '<li class="mut">See what you drew, then decide</li>' : '') + '</ol></div>'; }
   function overView() {
     var h = G.hist, low = h.slice().sort(function (a, b) { return a.s - b.s; })[0];
     return head('Game over') + '<div class="scroll text"><div class="rate">' + ring(average(h)) + '<div><h2>' + (G.s.over > 0 ? 'You won on turn ' + G.s.over : 'You lost') + '</h2><div class="mut sm">Average rating per turn.' + (low && low.s < 97 ? ' Turn ' + low.t + ' cost you the most.' : '') + '</div></div></div><table class="hist"><tr><th>Turn</th><th></th><th>Rating</th></tr>' +
@@ -235,10 +240,12 @@
   // ---- your habits
   function shortDay(t) { return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
   function bar(n, of) { return '<span class="meter"><u style="width:' + Math.max(2, Math.round(100 * n / Math.max(of, 0.001))) + '%"></u></span>'; }
-  function gameTable(l) { return '<table class="hist"><tr><th>Game</th><th>Result</th><th colspan="2">Average rating</th></tr>' + l.map(function (g) { return '<tr><td>' + shortDay(g.at) + (g.tr ? ', trouble' : '') + '</td><td>' + (g.won ? 'Won, turn ' + g.won : g.lost ? 'Lost' : 'Not finished') + '</td><td class="grow">' + (g.avg === null ? '' : bar(g.avg, 100)) + '</td><td>' + (g.avg === null ? '–' : g.avg) + '</td></tr>'; }).join('') + '</table>'; }
+  function gameTable(l) { var many = M.uniq(l.map(function (g) { return g.deck; })).length > 1; return '<table class="hist"><tr><th>Game</th><th>Result</th><th colspan="2">Average rating</th></tr>' + l.map(function (g) { return '<tr><td>' + shortDay(g.at) + (many && M.DECKS[g.deck] ? ', ' + M.DECKS[g.deck].sn : '') + (g.tr ? ', trouble' : '') + '</td><td>' + (g.won ? 'Won, turn ' + g.won : g.lost ? 'Lost' : 'Not finished') + '</td><td class="grow">' + (g.avg === null ? '' : bar(g.avg, 100)) + '</td><td>' + (g.avg === null ? '–' : g.avg) + '</td></tr>'; }).join('') + '</table>'; }
   function fresh() { return R.list.filter(function (r) { return !r.copied; }); }
   function habits() {
-    var s = R.summary(R.list), top = s.costs.length ? s.costs[0].loss : 1, h = s.hands, f = fresh().length, o = head('Your habits') + '<div class="scroll text">';
+    var decks = M.uniq(R.list.map(function (r) { return r.deck || 'fynn'; })), now = decks.indexOf(habDeck) >= 0 ? habDeck : decks.indexOf(myDeck()) >= 0 ? myDeck() : decks[0], mineOnly = R.list.filter(function (r) { return (r.deck || 'fynn') === now; });
+    var s = R.summary(mineOnly), top = s.costs.length ? s.costs[0].loss : 1, h = s.hands, f = fresh().length, o = head('Your habits') + '<div class="scroll text">';
+    if (decks.length > 1) o += '<div class="seg wide3">' + decks.map(function (d) { return '<button class="' + (d === now ? 'on' : '') + '" data-do="habdeck" data-arg="' + d + '">' + (M.DECKS[d] ? M.DECKS[d].sn : d) + '</button>'; }).join('') + '</div>';
     if (R.failed) o += '<p class="why2">This device isn\'t letting the app save. New results last only until you close it.</p>';
     if (!s.turns && !h.n) return o + '<p class="mut">Nothing rated yet. Play a game or rate ten hands first.</p></div>';
     if (s.turns) {
@@ -252,7 +259,7 @@
     if (s.games.length) o += '<h3>Games</h3>' + gameTable(s.games.slice(-12).reverse());
     return o + '<p class="mut sm">Only your first try at each turn counts. ' + (R.sending.on ? 'Results from this device are also sent to Claude.' : 'Everything here stays on this device unless you copy it.') + '</p></div><div class="foot">' + btn('copyall', 'Copy everything') + btn('copynew', copied || (f ? 'Copy new results (' + f + ')' : 'No new results'), 'go', undefined, !f && !copied) + '</div>';
   }
-  var copied = '';
+  var copied = '', habDeck = '';
   function copy(l) {
     if (!l.length) return; var t = R.text(l), said = function (ok) { copied = ok ? 'Copied. Paste it to Claude' : 'Couldn\'t copy'; if (ok) { l.forEach(function (r) { r.copied = 1; }); R.update(l); } draw(); setTimeout(function () { copied = ''; if (view === 'habits') draw(); }, 4000); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { said(true); }, function () { said(old(t)); }); else said(old(t));
@@ -265,27 +272,31 @@
     var d = C[k], c = M.castCost(s, k, from), m = M.manaLeft(s), main = s.ph === 'm1' || s.ph === 'm2';
     if (d.ty & 1) return s.ld ? 'You\'ve already played a land this turn.' : main ? '' : 'Lands are for your own turn.';
     if (!main && !(d.ty & 16) && !(d.kw & 1024)) return 'Only on your own turn, before or after attacking.';
-    if (c.tot > m) return 'Costs ' + c.tot + '. You have ' + m + ' mana.'; if (!M.canPay(s, c)) return 'You don\'t have enough green mana.'; return 'There\'s nothing to aim it at yet.';
+    if (c.tot > m) return 'Costs ' + c.tot + '. You have ' + m + ' mana.'; if (!M.canPay(s, c, 0, 0, d)) return 'You have the mana, but not the right colors.'; if (d.counters) return 'It needs a spell to stop. Nobody has cast one.'; if (d.needs && !d.needs(s)) return d.needsText || 'You can\'t cast it yet.'; return 'There\'s nothing to aim it at yet.';
   }
+  function cap(t) { return t.replace(/^./, function (c) { return c.toUpperCase(); }); }
+  function plainAb(s, a, d) { var h = a.t === 'hab' ? d.hab : d.ab[a.a]; return typeof h.n === 'function' ? h.n(s, M.byId(s, a.p), Object.assign({}, a, { x: 0 })) : h.n; }
   function cardSheet(k, from, perm) {
     var s = G.s, d = C[k], L = view === 'play' && !s.pend.length ? M.legal(s) : [], acts = [], bs = '';
-    if (perm) acts = L.filter(function (a) { return a.t === 'ab' && a.p === perm.i; }); else if (from) acts = L.filter(function (a) { return a.k === k && (a.t === 'cast' ? a.f === from : from === 'h'); });
-    var by = {}, order = []; acts.forEach(function (a) { var key = [a.t, a.a, a.mode].join(); if (!by[key]) { by[key] = []; order.push(key); } by[key].push(a); });
+    if (perm) acts = L.filter(function (a) { return a.t === 'ab' && a.p === perm.i; }); else if (from) acts = L.filter(function (a) { return a.k === k && (a.t === 'cast' ? a.f === from : a.t === 'land' ? (a.f || 'h') === from : from === 'h'); });
+    var by = {}, order = []; acts.forEach(function (a) { var key = [a.t, a.a, a.mode, a.alt, a.pay, a.dh !== undefined].join(); if (!by[key]) { by[key] = []; order.push(key); } by[key].push(a); });
     order.forEach(function (key) {
-      var g = by[key], a = g[0], base = Object.assign({}, a); delete base.tg; delete base.o;
-      if (g.length === 1) bs += btn('act', esc(a.t === 'land' ? 'Play it' : a.t === 'cast' ? M.label(s, a) : M.label(s, a).replace(d.n + ': ', '').replace(/^./, function (c) { return c.toUpperCase(); })), 'go', JSON.stringify(a));
-      else { var t = a.x ? 'Become a creature: choose how big' : a.t === 'cast' ? 'Cast it' + (d.modes ? ': ' + d.modes[a.mode] : '') + ': choose what to aim at' : M.label(s, base).replace(d.n + ': ', '').replace(/^./, function (c) { return c.toUpperCase(); }) + ': choose on what'; bs += btn('targets', esc(t), 'go', JSON.stringify(g)); }
+      var g = by[key], a = g[0], base = Object.assign({}, a); delete base.tg; delete base.o; delete base.x; delete base.dh; delete base.d;
+      if (g.length === 1) bs += btn('act', esc(a.t === 'land' ? 'Play it' + (a.pay ? ' and pay 2 life' : a.pay === 0 ? ' tapped' : '') : a.t === 'cast' ? M.label(s, a) : M.label(s, a).replace(d.n + ': ', '').replace(/^./, function (c) { return c.toUpperCase(); })), 'go', JSON.stringify(a));
+      else { var t = a.x ? (a.t === 'cast' ? 'Cast it' : cap(plainAb(s, a, d))) + ': choose X' : a.dh !== undefined ? 'Cast it by discarding a card' : a.t === 'cast' ? 'Cast it' + (a.alt && d.altn ? ' ' + d.altn[a.alt] : '') + (d.modes ? ': ' + d.modes[a.mode] : '') + ': choose what to aim at' : M.label(s, base).replace(d.n + ': ', '').replace(/^./, function (c) { return c.toUpperCase(); }) + ': choose on what'; bs += btn('targets', esc(t), 'go', JSON.stringify(g)); }
     });
-    if (perm && view === 'play' && !s.pend.length && s.ph !== 'cb' && M.sources(s).some(function (x) { return x.p.i === perm.i; })) bs += btn('act', 'Tap for mana now', '', JSON.stringify({ t: 'tap', p: perm.i }));
+    if (perm && view === 'play' && !s.pend.length && s.ph !== 'cb' && !C[perm.k].signet) M.sources(s).filter(function (x) { return x.p.i === perm.i; }).forEach(function (x) { var cs = [0, 1, 2, 3, 4, 5].filter(function (q) { return (x.m & (1 << q)) && (q === 5 || (D().mask & (1 << q))); }); if (cs.length > 1) cs = cs.filter(function (q) { return q !== 5; }); if (!cs.length) cs = [5]; cs.forEach(function (q) { bs += btn('act', 'Tap for ' + (x.a > 1 ? x.a + ' ' : '') + ['white', 'blue', 'black', 'red', 'green', 'colorless'][q] + ' mana now', '', JSON.stringify({ t: 'tap', p: perm.i, c: q })); }); });
     if (from === 'h' && view === 'play' && !s.pend.length && canHold(s, k)) bs += btn('hold', held().indexOf(k) >= 0 ? 'Don\'t save it after all' : d.saves ? 'Keep mana for it on other turns' : 'Save for just before my next turn', '', k);
-    var note = !acts.length && from && view === 'play' ? why(s, k, from) : ''; if (perm && M.isCreature(perm) && perm.sk && !(M.kws(s, perm) & 8)) note = 'New this turn, so it can\'t attack or tap yet.'; if (from === 'c' && s.tax) note += ' Costs ' + 2 * s.tax + ' more, because he has died before.';
+    var note = !acts.length && from && view === 'play' ? why(s, k, from) : ''; if (perm && M.isCreature(perm) && perm.sk && !(M.kws(s, perm) & 8)) note = 'New this turn, so it can\'t attack or tap yet.'; if (from === 'c' && s.tax) note += ' Costs ' + 2 * s.tax + ' more, because ' + D().sn + ' has left play before.';
     if (sheet && sheet.now) note = 'You saved this for now. Your next turn starts after this.'; else if (from === 'h' && view === 'play' && held().indexOf(k) >= 0 && s.ph !== 'ot') note = 'Saved. Tap End turn when you\'re done, and ' + (d.saves ? 'you can use it if someone goes after your creatures.' : 'it comes back up just before your next turn.');
     return show('<div class="big">' + card(k) + '<div class="t"><h2>' + esc(d.n) + '</h2><p class="mut sm">' + esc(d.type.replace('—', '·')) + '<br>' + esc(costText(d)) + '</p><p>' + esc(d.tx || '') + '</p>' + (note ? '<p class="mut sm">' + esc(note) + '</p>' : '') + '</div></div>', '<div class="stack">' + bs + btn('close', 'Close') + '</div>');
   }
   function targetSheet(acts) {
-    var s = G.s;
-    return show('<h2>' + (acts[0].x ? 'How big?' : 'On what?') + '</h2><div class="' + (acts[0].x ? 'stack' : 'pick') + '">' + acts.map(function (a) {
-      var arg = ' data-do="act" data-arg="' + esc(JSON.stringify(a)) + '"'; if (a.x) return '<button class="btn"' + arg + '>' + a.x + '/' + a.x + ' for ' + (a.x + 1) + ' mana</button>';
+    var s = G.s, xs = M.uniq(acts.map(function (a) { return a.x || 0; }));
+    if (xs.length > 1) return show('<h2>How much is X?</h2><div class="stack">' + xs.map(function (n) { var l = acts.filter(function (a) { return (a.x || 0) === n; }), arg = l.length === 1 ? 'act" data-arg="' + esc(JSON.stringify(l[0])) : 'targets" data-arg="' + esc(JSON.stringify(l)); return '<button class="btn" data-do="' + arg + '">' + n + '</button>'; }).join('') + '</div>');
+    if (acts[0].dh !== undefined) return show('<h2>Which card do you discard?</h2><div class="pick">' + M.uniq(acts.map(function (a) { return a.dh; })).map(function (h) { var l = acts.filter(function (a) { return a.dh === h; }); return '<button data-do="' + (l.length > 1 ? 'targets' : 'act') + '" data-arg="' + esc(JSON.stringify(l.length > 1 ? l.map(function (a) { return a; }) : l[0])) + '">' + card(h) + esc(C[h].sn) + '</button>'; }).join('') + '</div>');
+    return show('<h2>On what?</h2><div class="pick">' + acts.map(function (a) {
+      var arg = ' data-do="act" data-arg="' + esc(JSON.stringify(a)) + '"';
       var d = C[a.k], inG = a.t === 'cast' && d.inGrave, p = typeof a.tg === 'number' && !inG ? M.byId(s, a.tg) : null, cap = inG ? C[a.tg].n : p ? C[p.k].sn + (p.tp ? ', tapped' : '') : a.tg ? M.OPP[+a.tg[1]] + '\'s side' : 'No target'; if (a.o !== undefined) cap += ' against ' + M.OPP[a.o];
       return '<button' + arg + '>' + (inG ? card(a.tg) : p ? card(p.k) : '<span class="card"><span>' + esc(cap) + '</span></span>') + esc(cap) + '</button>';
     }).join('') + '</div>');
@@ -293,6 +304,7 @@
   function pendSheet() {
     var s = G.s, e = s.pend[0], L = M.legal(s), cards = L.filter(function (a) { return a.k !== undefined && !a.act; }).length > 1, html = '<h2>' + esc(M.ask(s)) + '</h2>';
     function b(a) { return '<button class="btn' + (a.v === 'y' || a.act ? ' go' : '') + '" data-do="act" data-arg="' + esc(JSON.stringify(a)) + '">' + esc(M.label(s, a)) + '</button>'; }
+    var see = e.card !== undefined ? [e.card] : e.k === 'scry' ? [e.cards[0]] : e.k === 'predkeep' || e.k === 'topcard' ? [s.lib[s.lib.length - 1]] : e.k === 'first' || e.k === 'kef' ? [e.c] : []; if (see.length) html += '<div class="see">' + see.map(card).join('') + '</div>';
     if (e.k === 'syl2') html += '<div class="pick" style="margin-bottom:12px">' + s.dr.map(function (k) { return '<span>' + card(k) + '</span>'; }).join('') + '</div>';
     if (e.k === 'respond') { html += '<p class="mut">You have ' + many(M.manaLeft(s), 'mana').replace('manas', 'mana') + ' left.' + (L.length === 1 ? ' You have nothing to answer with.' : '') + '</p>'; }
     if (cards) { L.sort(function (a, b2) { return a.k === undefined ? -1 : b2.k === undefined ? 1 : byCost(a.k, b2.k); }); html += '<div class="stack" style="margin-bottom:10px">' + L.filter(function (a) { return a.k === undefined; }).map(b).join('') + '</div><div class="pick">' + L.filter(function (a) { return a.k !== undefined; }).map(function (a) { return '<button data-do="act" data-arg="' + esc(JSON.stringify(a)) + '">' + card(a.k) + esc(C[a.k].sn) + '</button>'; }).join('') + '</div>'; }
@@ -303,8 +315,8 @@
     var s = G.s, a = sheet.as, al = [0, 1, 2].filter(function (i) { return !s.opp[i].out; }), must = M.mustAttack(s).map(function (p) { return p.i; }), add = [0, 0, 0], n = 0, P = M.PLAY[s.deck];
     sheet.can.forEach(function (id) { if (a[id] >= 0) { add[a[id]] += P.hitFor(s, M.byId(s, id)); n++; } });
     return show('<h2>Who attacks whom?</h2><p class="mut sm">Nobody blocks. Attacking taps a creature, so it can\'t make mana afterwards.</p><div class="row" style="margin-bottom:8px">' + al.map(function (i) { return btn('all', 'All at ' + M.OPP[i], '', i); }).join('') + '</div>' +
-      sheet.can.map(function (id) { var p = M.byId(s, id); return '<div class="atk">' + card(p.k) + '<div class="nm">' + esc(C[p.k].sn) + '<small>' + M.power(s, p) + '/' + M.tough(s, p) + ', ' + (P.hitFor(s, p) || 'no') + ' poison</small></div><div class="seg">' + (must.indexOf(id) < 0 ? '<button class="stay' + (a[id] < 0 ? ' on' : '') + '" data-do="aim" data-arg="' + id + ',-1">Stay</button>' : '') + al.map(function (i) { return '<button class="' + (a[id] === i ? 'on' : '') + '" data-do="aim" data-arg="' + id + ',' + i + '">' + M.OPP[i] + '</button>'; }).join('') + '</div></div>'; }).join('') +
-      '<p class="sm" style="margin:12px 0 0">' + al.map(function (i) { return M.OPP[i] + ' ' + s.opp[i].p + (add[i] ? ' → ' + (s.opp[i].p + add[i]) : ''); }).join(' &nbsp; ') + ' poison</p>', '<div class="row">' + btn('close', 'Back') + btn('doatk', 'Attack with ' + n, 'go', undefined, !n) + '</div>');
+      sheet.can.map(function (id) { var p = M.byId(s, id); return '<div class="atk">' + card(p.k) + '<div class="nm">' + esc(C[p.k].sn) + '<small>' + M.power(s, p) + '/' + M.tough(s, p) + (D().goal === 'poison' ? ', ' + (P.hitFor(s, p) || 'no') + ' poison' : (M.kws(s, p) & 2048) ? ', hits twice' : '') + '</small></div><div class="seg">' + (must.indexOf(id) < 0 ? '<button class="stay' + (a[id] < 0 ? ' on' : '') + '" data-do="aim" data-arg="' + id + ',-1">Stay</button>' : '') + al.map(function (i) { return '<button class="' + (a[id] === i ? 'on' : '') + '" data-do="aim" data-arg="' + id + ',' + i + '">' + M.OPP[i] + '</button>'; }).join('') + '</div></div>'; }).join('') +
+      '<p class="sm" style="margin:12px 0 0">' + al.map(function (i) { return M.OPP[i] + ' ' + (D().goal === 'poison' ? s.opp[i].p + (add[i] ? ' → ' + (s.opp[i].p + add[i]) : '') : s.opp[i].l + (add[i] ? ' → ' + Math.max(0, s.opp[i].l - add[i]) : '')); }).join(' &nbsp; ') + (D().goal === 'poison' ? ' poison' : ' life') + '</p>', '<div class="row">' + btn('close', 'Back') + btn('doatk', 'Attack with ' + n, 'go', undefined, !n) + '</div>');
   }
   function sendSheet() { return show('<h2>Send results to Claude</h2><p>Paste the address Claude gave you. You only do this once on each device.</p><input id="addr" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="commander-results…" value="' + esc(sheet.was || '') + '" aria-label="Address">' + (sheet.bad ? '<p class="why2" style="margin-top:10px">That isn\'t the address. It starts with commander-results and ends with workers.dev.</p>' : '') + '<p class="mut sm" style="margin-top:10px">It sends every rated hand and turn, including the ones already saved here: the cards, your plays, the scores and a random device number. No name.</p>', '<div class="row">' + btn('close', 'Cancel') + btn('sendsave', 'Turn on', 'go') + '</div>'); }
   function moreSheet() {
@@ -331,11 +343,11 @@
     deck: function (a) { set.deck = a; store('cp-set', set); }, sendsw: function () { if (set.send && set.addr) set.send = 0; else if (set.addr) set.send = 1; else { sheet = { t: 'send' }; return; } store('cp-set', set); sendSet(); R.send(); },
     sendsave: function () { var u = R.address(($('addr') || {}).value); if (!u) { sheet = { t: 'send', bad: 1, was: ($('addr') || {}).value }; return; } set.addr = u; set.send = 1; store('cp-set', set); sendSet(); sheet = null; R.send(); },
     screen: function (x) { set.scr = x; sevenW = 0; store('cp-set', set); }, trouble: function () { set.tr = set.tr ? 0 : 1; store('cp-set', set); }, 'new': function () { newGame(); }, quick: quickStart,
-    habits: function () { view = 'habits'; copied = ''; }, copynew: function () { copy(fresh()); }, copyall: function () { copy(R.list); },
+    habdeck: function (a) { habDeck = a; }, habits: function () { view = 'habits'; copied = ''; }, copynew: function () { copy(fresh()); }, copyall: function () { copy(R.list); },
     keep: function () { handPick(true); }, mull: function () { handPick(false); }, handon: handOn, bottom: function (a) { bottom(M.legal(G.s)[+a]); },
     qkeep: function () { quickPick(true); }, qmull: function () { quickPick(false); }, qnext: quickNext,
     see: function (a) { sheet = { t: 'card', k: +a }; }, card: function (a) { sheet = { t: 'card', k: +a, from: 'h' }; }, cmd: function () { sheet = { t: 'card', k: M.DECKS[G.s.deck].cmd, from: 'c' }; }, topc: function () { sheet = { t: 'card', k: G.s.lib[G.s.lib.length - 1], from: 't' }; },
-    perm: function (a) { var p = M.byId(G.s, +a); sheet = { t: 'card', k: p.k, perm: p.i }; }, targets: function (a) { sheet = { t: 'targets', acts: JSON.parse(a) }; },
+    zone: function (a) { a = a.split(','); sheet = { t: 'card', k: +a[0], from: a[1] }; }, perm: function (a) { var p = M.byId(G.s, +a); sheet = { t: 'card', k: p.k, perm: p.i }; }, targets: function (a) { sheet = { t: 'targets', acts: JSON.parse(a) }; },
     hold: function (a) { var k = +a, h = held(); G.hold = h.indexOf(k) >= 0 ? h.filter(function (c) { return c !== k; }) : h.concat([k]); sheet = null; save(); },
     act: function (a) { go(JSON.parse(a)); }, end: function () { go({ t: 'end' }); }, undo: undo, close: function () { sheet = null; sure = 0; }, peek: function () { sheet = { t: 'peek' }; }, more: function () { sheet = { t: 'more' }; },
     attack: function () { var c = M.legal(G.s).filter(function (a) { return a.t === 'atk'; })[0].can, must = M.mustAttack(G.s).map(function (p) { return p.i; }), al = [0, 1, 2].filter(function (i) { return !G.s.opp[i].out; }), as = {}; c.forEach(function (id) { as[id] = al.length === 1 || must.indexOf(id) >= 0 ? al[0] : -1; }); sheet = { t: 'attack', can: c, as: as }; },
@@ -351,6 +363,9 @@
   });
   var sized; addEventListener('resize', function () { clearTimeout(sized); sized = setTimeout(function () { sevenW = 0; if (shape !== big() + '' + wide()) draw(); else fit(); }, 80); });
   if (G && (G.v !== 1 || !G.s || !M.DECKS[G.s.deck])) G = null;
+  if (G) try { // a game saved by an older version: fill in what it didn't know about
+    G.s = M.clone(G.s); if (G.start) G.start = M.clone(G.start); (G.undo || []).forEach(function (u) { u.s = M.clone(u.s); }); (G.segs || []).forEach(function (g) { g.start = M.clone(g.start); g.states = g.states.map(M.clone); });
+  } catch (e) { G = null; }
   draw();
   R.open().then(function () { moveOld(); R.send(); if (view === 'home') draw(); }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(function () { return caches.open('commander-pics'); }).then(function (c) { // keep every picture on the phone, one at a time

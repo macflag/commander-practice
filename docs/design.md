@@ -24,6 +24,8 @@ possible: with nobody interfering, almost any hand of cheap creatures looks fine
 - Nobody blocks, attacks or answers. Cards for getting past blockers or stopping attacks do nothing.
 - Proliferate always picks everything worth picking.
 - Vorinclex doubles Fynn's two poison. No official ruling confirms it.
+- Pantlaza: lands that name a type always name Dinosaur. A spell taken from an opponent is a plain 3/3. Runic Armasaur draws
+  every second round. Bronzebeak Foragers' second ability and Etali's life payment are left out.
 - Legolas's Quick Reflexes never deals its damage. Bow of Nylea has no "2 damage to a flier" choice.
 - Other players' turns are one stop, just before your next turn. Flash cards and instants can be saved for it, which sets
   their mana aside.

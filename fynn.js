@@ -1,6 +1,6 @@
 // Every card in the Fynn deck: what it does, a short plain summary (tx) and why you'd play it (why).
 'use strict';
-if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./engine.js');
+if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./engine.js'); require('./common.js'); }
 (function (M) {
   var K = M.KW, C = M.CARDS, add = M.add;
   function crs(s) { return M.myCreatures(s); }
@@ -9,24 +9,9 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
   function oppsWith(s, f) { var r = []; s.opp.forEach(function (o, i) { if (!o.out && f(o)) r.push(i); }); return r; }
   function equip(m) { return { n: 'equip', m: m, sorc: 1, opts: function (s, p) { return crs(s).filter(function (c) { return c.i !== p.at && c.i !== p.i; }).map(function (c) { return { tg: c.i }; }); }, run: function (s, p, a) { p.at = a.tg; } }; }
   function dt(n, cost, sub, pt, x) { x = x || {}; x.kw = (x.kw || 0) | K.DT; return add(n, cost, 'Creature — ' + sub, pt, x); }
-  function search(s, to, n, ask, ok, max) { s.pend.push({ k: 'find', to: to, left: n, ask: ask, ok: ok, got: [], max: max || 0 }); }
-  var isCreature = function (c) { return c.ty & 2; }, FILT = { creature: isCreature };
+  function search(s, to, n, ask, ok) { M.search(s, { to: to, left: n, ask: ask, ok: ok }); }
 
   // ---- questions these cards ask
-  M.PEND.find = {
-    ask: function (s, e) { return e.ask; },
-    opts: function (s, e) {
-      var o = M.uniq(s.lib.slice().sort(function (a, b) { return a - b; })).filter(function (x) { return FILT[e.ok](C[x]) && e.got.indexOf(x) < 0 && (!e.got.length || x > e.got[e.got.length - 1]); }).map(function (x) { return { k: x }; });
-      return o.concat([{ v: 'none' }]);
-    },
-    go: function (s, e, a) {
-      if (a.k !== undefined) { M.takeFromLib(s, a.k); e.got.push(a.k); e.left--; if (e.left > 0) { s.pend.unshift(e); return; } }
-      M.shuffle(s);
-      if (e.got.length) M.say(s, 'You find ' + e.got.map(function (x) { return C[x].n; }).join(' and ') + '.');
-      if (e.to === 'top') e.got.forEach(function (x) { s.lib.push(x); s.kt++; }); else if (e.to === 'bf') { if (e.got.length) M.enter(s, e.got); } else s.hand.push.apply(s.hand, e.got);
-    },
-    lab: function (s, e, a) { return a.v ? (e.got.length ? 'That\'s all' : 'Take nothing') : C[a.k].n; }
-  };
   M.PEND.druid = {
     ask: function () { return 'Pollenbright Druid entered. Choose one.'; },
     opts: function (s) { return [{ v: 'p' }].concat(mine(s)); },
@@ -208,7 +193,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
     run: function (s, a, p) { if (p) M.hitTheirs(s, a.o, M.power(s, p), M.kws(s, p) & 1, M.kws(s, p) & 2); s.opp.forEach(function (o) { M.poison(s, o, 1); }); M.say(s, 'Each opponent gets one poison.'); }
   });
   add('Legolas\'s Quick Reflexes', '{G}', 'Instant', '', { saves: 1, opts: mine, tx: 'Untaps one of your creatures, and opponents can\'t target it this turn. They can\'t answer it either.', why: 'It saves one creature.', run: function (s, a, p) { p.tp = 0; p.kw |= K.HEX | K.REACH; } });
-  add('Nature\'s Lore', '{1}{G}', 'Sorcery', '', { tx: 'Puts a Forest from your library into play, untapped.', why: 'You\'re a land ahead from now on.', run: function (s) { if (M.takeFromLib(s, k('Forest'))) { M.shuffle(s); M.enter(s, [k('Forest')]); } else M.shuffle(s); } });
+  add('Nature\'s Lore', '{1}{G}', 'Sorcery', '', { tx: 'Puts a land with the type Forest from your library into play, untapped.', why: 'You\'re a land ahead from now on.', run: function (s) { M.search(s, { to: 'bf', left: 1, ok: 'forest', auto: 1, ask: 'Nature\'s Lore: which Forest goes into play?' }); } });
   add('Obscuring Haze', '{2}{G}', 'Instant', '', { free: function (s) { return !!M.on(s, M.DECKS[s.deck].cmd); }, tx: 'Stops all damage from opponents\' creatures this turn. Free with Fynn out. Nobody attacks here, so it does nothing in this app.', run: function () { } });
   add('Smell Fear', '{1}{G}', 'Sorcery', '', {
     tx: 'Proliferate, then one of your creatures may fight an opponent\'s creature.', why: 'It adds poison to everyone who already has some.',
@@ -230,6 +215,6 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
   var names = ('Access Tunnel|Ambush Viper|Ankle Biter|Arachnogenesis|Beast Whisperer|Beast Within|Bloated Contaminator|Boseiju, Who Endures|Bow of Nylea|Cankerbloom|Command Beacon|Contagion Engine|Contaminant Grafter|Defense of the Heart|Dolmen Gate|Dragon Sniper|Elven Chorus|Evolution Sage|Fang of Shigeki|Glistener Elf|Gnarlwood Dryad|Guardian Project|Harmonize|Heroic Intervention|Hornet Nest|Hornet Queen|Ichorspit Basilisk|Infectious Bite|Inkmoth Nexus|Karn\'s Bastion|Lair of the Hydra|Legolas\'s Quick Reflexes|Mirkwood Spider|Moss Viper|Narnam Renegade|Nature\'s Lore|Nightshade Dryad|Noxious Newt|Obscuring Haze|Ohran Frostfang|Pendelhaven|Pollenbright Druid|Questing Beast|Radioactive Spider|Rancor|Rogue\'s Passage|Saryth, the Viper\'s Fang|Sedge Scorpion|Smell Fear|Snakeskin Veil|Sol Ring|Swiftfoot Boots|Sword of Truth and Justice|Sylvan Library|Tajuru Blightblade|Tamiyo\'s Safekeeping|Thirsting Roots|Thornweald Archer|Toski, Bearer of Secrets|Triumph of the Hordes|Tyrranax Rex|Unnatural Restoration|Venerated Rotpriest|Viridian Corrupter|Viridian Longbow|Virulent Emissary|Vorinclex, Monstrous Raider|War Room|Wasteland Viper|Worldly Tutor').split('|');
   var list = names.map(function (n) { if (M.K[n] === undefined) throw new Error('no card ' + n); return M.K[n]; });
   for (var f = 0; f < 29; f++) list.push(M.K.Forest);
-  M.DECKS.fynn = { id: 'fynn', name: 'Fynn, the Fangbearer', cmd: M.K['Fynn, the Fangbearer'], list: list, goal: 'poison' };
+  M.DECKS.fynn = { id: 'fynn', name: 'Fynn, the Fangbearer', cmd: M.K['Fynn, the Fangbearer'], list: list, goal: 'poison', mask: 16, sn: 'Fynn' };
   function isC(p) { return M.isCreature(p); }
 })(MTG);

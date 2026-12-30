@@ -9,7 +9,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   R.KINDS = {
     win: 'Missed a win', knock: 'Missed knocking someone out', land: 'Didn\'t play a land', landpick: 'Played the wrong land', attack: 'Left attackers at home', home: 'Attacked with a creature you needed for mana',
     hold: 'Didn\'t keep mana for protection', save: 'Answered trouble badly', cast: 'Cast the wrong card, or missed one', wait: 'Cast something that could wait', ability: 'Didn\'t use an ability', aim: 'Aimed a card at the wrong thing',
-    use: 'Used a card the wrong way', order: 'Right cards, wrong order', who: 'Attacked the wrong player', find: 'Searched for the wrong card', other: 'Small differences'
+    use: 'Used a card the wrong way', order: 'Right cards, wrong order', who: 'Attacked the wrong player', find: 'Searched for the wrong card', choice: 'Gave the weaker answer to a question', other: 'Small differences'
   };
 
   // ---- the database
@@ -67,7 +67,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   function turnLine(t) {
     var o = 'Turn ' + t.turn + (t.redo ? ', try ' + (t.redo + 1) : '') + ': ' + t.score; if (!t.parts) return o + ' (no details kept)';
     if (!(t.loss > 0)) return o + '. ' + t.parts.map(function (p) { return p.you.join(' > '); }).join(' > ');
-    o += ' (cost ' + t.loss.toFixed(2) + ' of a turn)\n  Hand: ' + t.hand + '\n  Table: ' + (t.table || 'nothing') + '\n  Poison: ' + t.poison + ', life ' + t.life;
+    o += ' (cost ' + t.loss.toFixed(2) + ' of a turn)\n  Hand: ' + t.hand + '\n  Table: ' + (t.table || 'nothing') + '\n  Opponents: ' + t.poison + '. Your life ' + t.life;
     t.parts.forEach(function (p) { if (p.ev) o += '\n  ' + p.ev; o += '\n  Did: ' + p.you.join(' > '); if (p.loss > 0) o += '\n  Best: ' + p.best.join(' > ') + (p.more ? ' > then decide' : '') + '\n  Why: ' + p.why.join(' ') + ' [' + (p.kinds || []).join(', ') + ', ' + p.loss.toFixed(2) + ']'; }); return o;
   }
   R.lines = function (r) { return r.kind === 'turn' ? turnLine(r) : r.kind === 'end' ? (r.won > 0 ? 'Won on turn ' + r.won : 'Lost') + (r.avg !== undefined ? ', average ' + r.avg : '') : 'Opening hand\n' + handLine(r); };
