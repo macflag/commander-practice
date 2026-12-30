@@ -1,0 +1,10 @@
+{
+  "name": "Bunny Practice",
+  "short_name": "Bunnies",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff3f7",
+  "theme_color": "#ffe3ee",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

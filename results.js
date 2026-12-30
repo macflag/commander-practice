@@ -16,7 +16,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   function req(r) { return new Promise(function (ok, no) { r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
   R.open = function () {
     if (typeof indexedDB === 'undefined') { R.ready = true; return Promise.resolve(R.list); }
-    var o = indexedDB.open('commander-practice', 1); o.onupgradeneeded = function () { o.result.createObjectStore('results', { keyPath: 'n', autoIncrement: true }); };
+    var o = indexedDB.open(R.db || 'commander-practice', 1); o.onupgradeneeded = function () { o.result.createObjectStore('results', { keyPath: 'n', autoIncrement: true }); };
     return req(o).then(function (d) { db = d; return req(db.transaction('results').objectStore('results').getAll()); }).then(function (l) { var early = R.list; R.list = l.map(R.fresh); R.ready = true; early.forEach(R.add); return R.list; }, function () { R.ready = true; R.failed = true; return R.list; });
   };
   R.add = function (r) { r.at = r.at || Date.now(); R.list.push(r); if (!db) return Promise.resolve(r); var t = db.transaction('results', 'readwrite'); return req(t.objectStore('results').add(r)).then(function (n) { r.n = n; R.send(); return r; }, function () { R.failed = true; return r; }); };

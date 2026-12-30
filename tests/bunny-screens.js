@@ -1,0 +1,57 @@
+// Runs inside Bunny Practice and presses its real buttons. Used by bunny-browser.js.
+document.head.insertAdjacentHTML('beforeend', '<style>.sheet,.glow{animation:none!important}</style>'); // measured after it has slid in
+const nap = ms => new Promise(r => setTimeout(r, ms)), all = s => [...document.querySelectorAll(s)], one = s => document.querySelector(s), now = () => BUN.state();
+/* What looks wrong on the screen right now. */
+function problems() {
+  const o = [], W = innerWidth, H = innerHeight, box = e => e.getBoundingClientRect(), v = now(), at = (v.pop ? 'pop ' + (v.pop.id || v.pop.t) : v.sheet ? 'sheet ' + v.sheet.t : v.G && v.view === 'play' && v.G.s.pend.length ? 'ask ' + v.G.s.pend[0].k : v.view) + ': ', add = t => o.push(at + t), text = document.body.innerText;
+  if (document.documentElement.scrollWidth > W) add('wider than the screen'); if (/undefined|\bNaN\b|\[object|\bnull\b/.test(text)) add('says ' + text.match(/.{0,30}(undefined|\bNaN\b|\[object|\bnull\b).{0,20}/)[0]);
+  all('.c').forEach(c => { const q = box(c); if (!c.offsetWidth) return; if (Math.abs(c.offsetWidth / c.offsetHeight - 488 / 680) > 0.03) add('card shape ' + (c.offsetWidth / c.offsetHeight).toFixed(3)); if (q.left < -2 || q.right > W + 2) add('card past the side ' + Math.round(q.left) + ' to ' + Math.round(q.right)); });
+  all('.ft .btn,.acts .btn').forEach(b => { const q = box(b); if (q.bottom > H + 1 || q.top < 0) add('button off the screen: ' + b.innerText); }); all('.btn,.box,.steps span,.pal,.word,.who .t,.fight .t,.top,.say').forEach(b => { if (b.scrollWidth > b.clientWidth + 1 && b.clientWidth) add('text too wide: ' + b.innerText.slice(0, 40)); });
+  all('.hand .c').forEach(c => { const q = box(c); if (q.bottom > H + 1) add('hand card below the screen'); }); { const names = all('.pick .o:not(.friend)').map(b => b.innerText.replace("Bunny's pick", '').replace(/\s+/g, ' ').trim()); if (new Set(names).size < names.length && !(v.sheet && v.sheet.t === 'blocker')) add('the same choice twice: ' + names.join(', ').slice(0, 90)); } all('.sheet').forEach(s => { const q = box(s); if (q.top < -1 || q.bottom > H + 2) add('sheet off the screen'); }); const b = one('.board'); if (b && b.clientHeight < 110) add('the table is only ' + b.clientHeight + ' high'); return [...new Set(o)];
+}
+async function until(f, ms) { for (let i = 0; i < (ms || 8000) / 25; i++) { const v = f(); if (v) return v; await nap(25); } return null; }
+const upper = () => one('#pop .sheet') ? '#pop ' : one('#over').children.length ? '#over ' : '#app ', press = (sel, i) => { const b = all(sel).filter(x => !x.disabled)[i || 0]; if (!b) throw Error('nothing to press: ' + sel + ' in ' + JSON.stringify([now().view, now().sheet, now().pop])); b.click(); };
+/* Does what the bunny says until the game ends, the way a beginner would. trouble: now and then presses something else. */
+async function playBunny(mode, o) {
+  o = o || {}; const out = { mode, turns: 0, presses: 0, lessons: [], problems: {}, slow: 0, carrots: [], life: [] }, note = l => l.forEach(x => { out.problems[x] = (out.problems[x] || 0) + 1; }); let last = '', same = 0, turn = 0; let rnd = o.seed || 7; const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
+  BUN.quick = o.quick || 0; if (now().view !== 'home') { press('[data-do=home]'); await nap(20); } press('[data-do=new][data-arg=' + mode + ']');
+  for (let n = 0; n < (o.max || 900); n++) {
+    await nap(12); const v = now(), t = upper(); note(problems()); if (v.view === 'over') { out.won = v.G.s.over > 0; out.turns = v.G.s.turn; out.carrots = v.G.hist.map(h => h.c); out.stickers = Object.keys(v.set.stick).length; return out; }
+    const key = JSON.stringify([v.view, v.sheet, v.pop, v.G && MTG.BRAIN.key(v.G.s), v.G && v.G.s.pend[0]]); if (key === last) { if (++same > 14) throw Error('stuck at ' + key.slice(0, 300) + ' ' + JSON.stringify(v.want)); } else { same = 0; last = key; } out.presses++;
+    if (o.trouble && t !== '#pop ' && rand() < o.trouble) { const l = all(t + '[data-do]').filter(b => !b.disabled && !/^(home|send|settings|savename|forget|guide|new|keep|mull|school|words|cards)$/.test(b.dataset.do) && b.offsetWidth); if (l.length) { l[Math.floor(rand() * l.length)].click(); continue; } }
+    if (v.pop) { if (v.pop.t === 'first') out.lessons.push(v.pop.id); press('#pop .ft [data-do=close]'); continue; }
+    if (v.view === 'hand') { await until(() => one('.btn.glow')); press('.btn.glow'); continue; } if (v.view === 'story') { press('[data-do=review]'); continue; }
+    if (v.view === 'review') { const s = Date.now(); if (!await until(() => one('[data-do=nextturn]'), 30000)) throw Error('never rated'); out.slow = Math.max(out.slow, Date.now() - s); note(problems()); out.life.push(v.G.s.opp.map(q => q.out ? 'x' : q.l).join('/') + ' vs ' + v.G.s.life); if (one('[data-do=shown]')) { press('[data-do=shown]'); await nap(10); note(problems()); } press('[data-do=nextturn]'); continue; }
+    if (v.view !== 'play') { press('#app [data-do=back],#app [data-do=resume]'); continue; } if (o.turn && v.G.s.turn >= o.turn && v.G.s.ph === 'm1' && !v.G.acts.length && !v.sheet) return out;
+    if (v.G.s.turn !== turn) turn = v.G.s.turn; const pend = v.G.s.pend.length, s = Date.now();
+    if (t === '#over ' && v.sheet && /^(friend|menu|peek|tricks|blocker)$/.test(v.sheet.t)) { if (v.sheet.t === 'blocker') press('#over .o,#over .btn'); else press('#over [data-do=close]'); continue; }
+    if (t === '#over ' && v.sheet && v.sheet.t === 'attack') { if (one('#over [data-do=doatk]:not([disabled])')) press('#over [data-do=doatk]'); else press('#over [data-do=close]'); continue; }
+    if (t === '#over ' && v.sheet && v.sheet.t === 'card' && !all('#over .ft .btn').some(b => /^(act|choose)$/.test(b.dataset.do))) { press('#over [data-do=close]'); continue; }
+    if (pend || t === '#app ') { if (!await until(() => now().want !== undefined && now().want !== null && (one(t + '.glow') || (now().G.s.pend[0] || {}).k === 'block'), 15000)) throw Error('no advice: ' + key.slice(0, 200) + ' want ' + JSON.stringify(now().want)); out.slow = Math.max(out.slow, Date.now() - s); if (upper() !== t) continue; }
+    const g = t + (one(t + '.o.glow') ? '.o.glow' : one(t + '.btn.glow') ? '.btn.glow' : one(t + '.glow') ? '.glow' : one(t + '.ft .go') ? '.ft .go' : one(t + '.o') ? '.o' : '.ft .btn'); press(g);
+  }
+  throw Error('the game never ended ' + JSON.stringify(out));
+}
+/* The first minutes, one tap at a time. */
+async function checkFirst() {
+  const out = [], ok = (n, v, x) => out.push((v ? 'ok   ' : 'FAIL ') + n + (v ? '' : ' ' + JSON.stringify(x))); localStorage.clear(); BUN.quick = 0; const say = () => one('.say') ? one('.say').innerText : '', linked = () => all('.say u').map(u => u.innerText);
+  press('[data-do=new][data-arg=first]'); await until(() => one('.btn.glow')); ok('the opening hand is counted and explained', /3 lands/.test(say()) && /keep this hand/.test(say()), say()); press('[data-do=keep]'); await nap(60);
+  ok('it starts with the goal, and the picture shows the same life as the game', now().pop.id === 'goal' && one('#pop canvas').dataset.n === '20' && /20 life/.test(one('#pop').innerText), one('#pop').innerHTML.slice(0, 200)); press('#pop .ft [data-do=close]'); await nap(20);
+  ok('one thing glows, and it is the land', all('#app .glow').length === 1 && /^Plains/.test(one('.hand .glow').getAttribute('aria-label')), all('#app .glow').length); ok('"Tap Plains" isn\'t mixed up with tapping a land for mana', !linked().includes('Tap') && linked().includes('mana'), linked()); ok('before the first land it says "No mana yet"', /No mana yet/.test(one('.hand .top').innerText), one('.hand .top').innerText);
+  press('.hand .glow'); await nap(20); ok('the card opens large with its words', one('#over .big').offsetWidth >= 200 && /What it does/.test(one('#over').innerText) && /When to play it/.test(one('#over').innerText) && /Words on this card/.test(one('#over').innerText)); press('#over u'); await nap(20); ok('a dotted word opens on top', now().pop && now().pop.t === 'word'); press('#pop .ft .btn'); await nap(20); ok('and closes back to the card', !now().pop && now().sheet.t === 'card'); press('#over [data-do=act]'); await nap(20);
+  ok('the land is in play and the step is done', now().G.s.bf.length === 1 && /✓ Land/.test(one('.steps').innerText), one('.steps').innerText); if (now().pop) { press('#pop .ft .btn'); await nap(20); } press('[data-do=undo]'); await nap(20); ok('undo puts it back', now().G.s.bf.length === 0 && now().G.s.hand.length === 8, now().G.s.hand.length); return out;
+}
+/* Things a beginner does that aren't in the plan. */
+async function checkOops() {
+  const out = [], ok = (n, v, x) => out.push((v ? 'ok   ' : 'FAIL ') + n + (v ? '' : ' ' + JSON.stringify(x))), begin = async m => { localStorage.clear(); if (now().view !== 'home') press('[data-do=home]'); await nap(20); press('[data-do=new][data-arg=' + m + ']'); await until(() => one('.btn.glow')); press('[data-do=keep]'); await nap(20); while (now().pop) { press('#pop .ft .btn'); await nap(10); } };
+  BUN.quick = 300; const post = Worker.prototype.postMessage; Worker.prototype.postMessage = function (m) { setTimeout(() => post.call(this, m), m.cmd === 'look' ? 700 : 0); }; await begin('gentle'); const land = all('.hand .tile:not(.no)')[0]; land.click(); press('#over [data-do=act]'); await nap(20); while (now().pop) { press('#pop .ft .btn'); await nap(10); } await nap(1500); Worker.prototype.postMessage = post; press('[data-do=undo]'); await nap(20); ok('played before the bunny had finished thinking, then undone: the advice still comes', !!await until(() => now().want && one('#app .glow'), 6000), now().want);
+  return out;
+}
+/* Every screen that is only for reading, and the settings. */
+async function checkPages() {
+  const out = [], ok = (n, v, x) => out.push((v ? 'ok   ' : 'FAIL ') + n + (v ? '' : ' ' + JSON.stringify(x))), bad = {}, look = async () => { await nap(60); problems().forEach(p => { bad[p] = 1; }); };
+  localStorage.clear(); await look(); for (const v of ['cards', 'words', 'school', 'stickers', 'settings']) { press('[data-do=' + v + ']'); await look(); ok(v + ' opens', now().view === v); press('[data-do=back]'); await nap(20); ok(v + ' goes back', now().view === 'home'); }
+  press('[data-do=cards]'); await nap(20); const n = all('.gal button').length; ok('all of her cards are there once', n === MTG.uniq([MTG.DECKS.bumble.cmd].concat(MTG.DECKS.bumble.list)).length, n); for (let i = 0; i < n; i++) { press('.gal button', i); problems().forEach(p => { bad[p] = 1; }); if (!one('#pop .big .c')) ok('card ' + i + ' opens', false); press('#pop .ft .btn'); } press('[data-do=back]'); await nap(20);
+  press('[data-do=school]'); await nap(20); press('[data-do=lesson]'); let k = 0; for (; k < 40 && one('#pop .sheet'); k++) { await look(); press('#pop .ft .go'); await nap(10); } ok('the lessons lead from one to the next', k === MTG.GUIDE.school.reduce((a, p) => a + p[1].length, 0), k); press('[data-do=back]'); await nap(20);
+  press('[data-do=settings]'); await nap(20); one('#name').value = 'Bun <b>'; press('[data-do=savename]'); await nap(20); ok('her name is kept on the device and shown safely', /Hi, Bun <b>!/.test(document.body.innerText) && JSON.parse(localStorage['bun-set']).name === 'Bun <b>', document.body.innerText.slice(0, 60)); ok('nothing is sent unless it is switched on', !MTG.RESULTS.sending.on); ok('nothing looks wrong', !Object.keys(bad).length, Object.keys(bad)); return out;
+}

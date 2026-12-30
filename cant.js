@@ -39,6 +39,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     'Jace, the Mind Sculptor': [{ ok: jace }, { ok: function (s, p) { return p.st ? jace(s) : 'your library is empty.'; } }, { ok: jace, none: NOAIM }],
     'Panoptic Mirror': [{ none: function (s) { var l = s.hand.filter(isSpell).map(function (k) { return C[k].c.tot; }).filter(function (n) { return n > 0; }); return l.length ? 'the cheapest one in your hand costs ' + Math.min.apply(null, l) + '.' : 'you have no instant or sorcery in your hand.'; } }]
   };
+  X.AB = AB; // other decks add theirs
   X.knows = function (k, i) { var d = C[k], a = d.ab[i], t = (AB[d.n] || [])[i] || {}; return !(a.ok && !t.ok) && !(a.opts && !t.none && !t.parts); };
   function text(t, s, p) { return typeof t === 'function' ? t(s, p) : t || ''; }
   var COL = ['white', 'blue', 'black', 'red', 'green', 'colorless'], NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
@@ -74,6 +75,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   set(['Infectious Bite'], function (s) { return mine(s).length ? NOAIM : NOCR; }); set(['Chandra\'s Ignition'], 'you have no creature it can aim at.'); set(['Tamiyo\'s Safekeeping', 'Beast Within'], 'there\'s nothing in play to aim it at.');
   set(['Unnatural Restoration'], 'nothing in your graveyard can come back.'); set(['Cyclonic Rift'], 'nobody has anything it can return.');
   function none(s, k, from) { return M.ways(s, k, from || 'h').length ? '' : text(NONE[C[k].n], s) || 'there\'s nothing it can be used on.'; }
+  X.NONE = NONE;
   /* Choices on a card you can cast that aren't there right now. */
   var PARTS = {
     'Smell Fear': function (s) { return theirs(s) ? [] : [['fight', NOAIM]]; },

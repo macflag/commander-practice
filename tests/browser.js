@@ -24,7 +24,8 @@ async function open(dir, extra) {
   await send('Runtime.enable'); await send('Page.enable'); const [vw, vh] = (process.env.SIZE || '440x956').split('x').map(Number); await send('Emulation.setDeviceMetricsOverride', { width: vw, height: vh, deviceScaleFactor: 1, mobile: vw < 1400 }); // SIZE=1920x970 for a computer
   return { send, ev, errors, close: async () => { const gone = new Promise(r => c.on('exit', r)); send('Browser.close'); await Promise.race([gone, T(5000)]); try { fs.unlinkSync(pf); } catch { } } };
 }
-(async () => {
+module.exports = { open, T };
+if (require.main === module) (async () => {
   const [, , what, a, b, c] = process.argv, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-')), screens = fs.readFileSync(path.join(__dirname, 'screens.js'), 'utf8'); let out, bad = false;
   if (what === 'play') { const p = await open(dir, []); await p.send('Page.navigate', { url: c || 'http://localhost:8123/' }); await T(1500); await p.ev(screens + ';0'); try { out = await p.ev(`playScreens(${+a}, ${+b}, 40, ${JSON.stringify(process.env.DECK || 'fynn')})`); } catch (e) { out = 'FAILED ' + e.message; bad = true; } bad = bad || p.errors.length > 0 || out.unrated > 0; console.log(process.env.DECK || 'fynn', 'trouble', b, JSON.stringify(out), 'page errors:', p.errors.length ? p.errors : 'none'); await p.close(); }
   if (what === 'swipe') {
