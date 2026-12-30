@@ -1,4 +1,4 @@
-const M = require('../engine.js'); for (const f of ['common', 'fynn', 'pantlaza', 'play-core', 'fynn-play', 'pantlaza-play', 'brain', 'hands', 'explain', 'results']) require('../' + f + '.js');
+const M = require('../engine.js'); for (const f of ['common', 'fynn', 'pantlaza', 'kefnet', 'combo', 'play-core', 'fynn-play', 'pantlaza-play', 'kefnet-play', 'brain', 'hands', 'explain', 'results']) require('../' + f + '.js');
 const C = M.CARDS, k = n => { if (M.K[n] === undefined) throw Error('no card ' + n); return M.K[n]; };
 /* A position set up by name. bf entries: 'Moss Viper' or ['Moss Viper', {sk: 1}]. Creatures start ready to attack. */
 function table(o) {

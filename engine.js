@@ -47,14 +47,15 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   }
   M.rnd = rnd;
   function shuf(s, a, from, to) { for (var i = to - 1; i > from; i--) { var j = from + Math.floor(rnd(s) * (i - from + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } }
-  function shuffle(s) { shuf(s, s.lib, 0, s.lib.length); s.kt = 0; s.kb = 0; }
+  function shuffle(s) { shuf(s, s.lib, 0, s.lib.length); s.kt = 0; s.kb = 0; s.gk = 0; }
   M.shuffle = shuffle;
   /* The library's top is the end of the array. kt cards on top and kb on the bottom are known to the player.
      Everything between is unknown, so a trial sorts it and shuffles it again: the real order can't leak in. */
   M.reshuffleUnseen = function (s, seed) {
     s.rs = seed | 0;
-    var a = s.kb, b = s.lib.length - s.kt;
+    var a = s.kb, b = s.lib.length - s.kt, god = -1; if (s.gk) { god = s.lib.indexOf(M.DECKS[s.deck].cmd); if (god < a || god >= b) god = -1; else { s.lib.splice(god, 1); b--; } } // you know where you put your commander
     if (b - a > 1) { var u = s.lib.slice(a, b).sort(function (x, y) { return x - y; }); for (var i = 0; i < u.length; i++) s.lib[a + i] = u[i]; shuf(s, s.lib, a, b); }
+    if (god >= 0) s.lib.splice(god, 0, M.DECKS[s.deck].cmd);
   };
 
   // ---- a game
@@ -62,7 +63,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     var D = M.DECKS[deckId], s = {
       deck: deckId, rs: seed | 0, turn: 0, ph: 'mull', life: 40, hand: [], lib: D.list.slice(), kt: 0, kb: 0, grave: [], exile: [],
       cz: 1, tax: 0, bf: [], opp: [], pool: [0, 0, 0, 0, 0, 0], ld: 0, nid: 1, pend: [], later: [], atk: null, went: 0, rev: 0, dr: [], saw: 0, mul: 0,
-      tr: opt && opt.trouble ? 1 : 0, sp: 0, over: 0, rd: 0, xt: 0, xn: 0, sc: 0, tide: 0, once: 0, bless: 0, imp: [], fore: [], nomax: 0, log: null
+      tr: opt && opt.trouble ? 1 : 0, sp: 0, over: 0, rd: 0, xt: 0, xn: 0, sc: 0, tide: 0, once: 0, bless: 0, imp: [], fore: [], nomax: 0, md: 0, gk: 0, log: null
     };
     for (var i = 0; i < 3; i++) s.opp.push({ l: 40, p: 0, cd: 0, out: 0, cr: [], ar: 0 });
     shuffle(s); deal(s);
@@ -83,7 +84,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       deck: s.deck, rs: s.rs, turn: s.turn, ph: s.ph, life: s.life, hand: s.hand.slice(), lib: s.lib.slice(), kt: s.kt, kb: s.kb,
       grave: s.grave.slice(), exile: s.exile.slice(), cz: s.cz, tax: s.tax, bf: bf, opp: opp, pool: s.pool.slice(), ld: s.ld, nid: s.nid,
       pend: s.pend.length ? JSON.parse(JSON.stringify(s.pend)) : [], later: s.later && s.later.length ? JSON.parse(JSON.stringify(s.later)) : [], atk: s.atk ? s.atk.map(function (a) { return a.slice(); }) : null,
-      went: s.went, rev: s.rev, dr: s.dr.slice(), saw: s.saw, mul: s.mul, tr: s.tr, sp: s.sp | 0, over: s.over, rd: s.rd === undefined ? Math.max(0, s.turn - 1) : s.rd, xt: s.xt | 0, xn: s.xn | 0, sc: s.sc | 0, tide: s.tide | 0, once: s.once | 0, bless: s.bless | 0, imp: s.imp ? s.imp.slice() : [], fore: s.fore ? s.fore.map(function (x) { return x.slice(); }) : [], nomax: s.nomax | 0, log: null
+      went: s.went, rev: s.rev, dr: s.dr.slice(), saw: s.saw, mul: s.mul, tr: s.tr, sp: s.sp | 0, over: s.over, rd: s.rd === undefined ? Math.max(0, s.turn - 1) : s.rd, xt: s.xt | 0, xn: s.xn | 0, sc: s.sc | 0, tide: s.tide | 0, once: s.once | 0, bless: s.bless | 0, imp: s.imp ? s.imp.slice() : [], fore: s.fore ? s.fore.map(function (x) { return x.slice(); }) : [], nomax: s.nomax | 0, md: s.md | 0, gk: s.gk | 0, log: null
     };
   };
   function say(s, t) { if (s.log) s.log.push(t); }
@@ -342,7 +343,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
 
   // ---- turns
   function startTurn(s) {
-    s.turn++; s.ph = 'up'; s.ld = 0; s.went = 0; s.rev = 0; s.dr = []; s.sc = 0; s.tide = 0; s.once = 0; s.atk = null; emptyPool(s); clearEOT(s);
+    s.turn++; s.ph = 'up'; s.ld = 0; s.went = 0; s.rev = 0; s.dr = []; s.sc = 0; s.tide = 0; s.once = 0; s.nomax = 0; s.atk = null; emptyPool(s); clearEOT(s);
     s.bf.forEach(function (p) { if (p.st) { if (p.tp) p.st--; else p.tp = 0; } else p.tp = 0; p.sk = 0; if (C[p.k].ty & 64) p.st = 0; });
     say(s, '— Turn ' + s.turn + (s.xn ? ', extra turn' : '') + ' —');
   }
@@ -375,11 +376,11 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   }
   /* What the opponents have. Ann is white and blue, Bob black and red, Cal black and green. */
   var SPELLS = M.SPELLS = [
-    { n: 'Swords to Plowshares', who: 0, exile: 1, then: 'life', t: 'It would be exiled, and you\'d gain life equal to its power.' }, { n: 'Path to Exile', who: 0, exile: 1, then: 'land', t: 'It would be exiled, and you\'d get a basic land from your library, tapped.' },
-    { n: 'Infernal Grasp', who: 1, then: 'grasp', t: 'It would be destroyed.' }, { n: 'Terminate', who: 1, t: 'It would be destroyed.' },
-    { n: 'Beast Within', who: 2, then: 'beast', t: 'It would be destroyed, and you\'d get a 3/3 Beast.' }, { n: 'Assassin\'s Trophy', who: 2, then: 'ready', t: 'It would be destroyed, and you\'d get a basic land from your library.' },
-    { n: 'Wrath of God', who: 0, all: 1, t: 'Every creature would be destroyed.' }, { n: 'Damnation', who: 1, all: 1, t: 'Every creature would be destroyed.' },
-    { n: 'Disenchant', who: 0, art: 1, t: 'It would be destroyed.' }, { n: 'Vandalblast', who: 1, art: 1, t: 'It would be destroyed.' }, { n: 'Nature\'s Claim', who: 2, art: 1, t: 'It would be destroyed, and you\'d gain 4 life.' }];
+    { n: 'Swords to Plowshares', mv: 1, who: 0, exile: 1, then: 'life', t: 'It would be exiled, and you\'d gain life equal to its power.' }, { n: 'Path to Exile', mv: 1, who: 0, exile: 1, then: 'land', t: 'It would be exiled, and you\'d get a basic land from your library, tapped.' },
+    { n: 'Infernal Grasp', mv: 2, who: 1, then: 'grasp', t: 'It would be destroyed.' }, { n: 'Terminate', mv: 2, who: 1, t: 'It would be destroyed.' },
+    { n: 'Beast Within', mv: 3, who: 2, then: 'beast', t: 'It would be destroyed, and you\'d get a 3/3 Beast.' }, { n: 'Assassin\'s Trophy', mv: 2, who: 2, then: 'ready', t: 'It would be destroyed, and you\'d get a basic land from your library.' },
+    { n: 'Wrath of God', mv: 4, who: 0, all: 1, t: 'Every creature would be destroyed.' }, { n: 'Damnation', mv: 4, who: 1, all: 1, t: 'Every creature would be destroyed.' },
+    { n: 'Disenchant', mv: 2, who: 0, art: 1, t: 'It would be destroyed.' }, { n: 'Vandalblast', mv: 1, who: 1, art: 1, t: 'It would be destroyed.' }, { n: 'Nature\'s Claim', mv: 1, who: 2, art: 1, t: 'It would be destroyed, and you\'d gain 4 life.' }];
   function spellOf(e) { return SPELLS[e.sp !== undefined ? e.sp : e.ev === 'wrath' ? 6 : 0]; }
   function troubleHits(s, e) {
     var x = spellOf(e); if (e.ev === 'wrath' && e.stop) { say(s, x.n + ' is stopped.'); return; } if (e.ev === 'wrath') { s.opp.forEach(function (o) { o.cr = []; }); myCreatures(s).forEach(function (q) { if (s.bf.indexOf(q) >= 0) destroy(s, q); }); return; }
@@ -406,14 +407,14 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       if (s.pend.length) { var P = M.PEND[s.pend[0].k]; if (P.auto) { settle(s); continue; } if (skipped(s)) continue; break; }
       if (s.ph === 'up') { s.ph = 'dr'; s.bf.slice().forEach(function (p) { if (C[p.k].onUp) C[p.k].onUp(s, p); }); }
       else if (s.ph === 'dr') { s.ph = 'pm'; draw(s, 1); s.bf.slice().forEach(function (p) { if (C[p.k].onDraw) C[p.k].onDraw(s, p); }); }
-      else if (s.ph === 'pm') { s.ph = 'm1'; emptyPool(s); s.bf.slice().forEach(function (p) { if (C[p.k].onMain) C[p.k].onMain(s, p); }); }
+      else if (s.ph === 'pm') { s.ph = 'm1'; emptyPool(s); if (s.md) { s.pool[5] += s.md; say(s, 'Mana Drain adds ' + s.md + ' mana.'); s.md = 0; } s.bf.slice().forEach(function (p) { if (C[p.k].onMain) C[p.k].onMain(s, p); }); }
       else if (s.ph === 'bc') { s.ph = 'da'; emptyPool(s); s.bf.slice().forEach(function (p) { if (C[p.k].onCombat) C[p.k].onCombat(s, p); }); }
       else if (s.ph === 'cb') { if (rushes(s).length) break; damage(s); }
       else if (s.ph === 'e1') { s.ph = 'e2'; s.bf.slice().forEach(function (p) { if (C[p.k].onEnd) C[p.k].onEnd(s, p); }); }
       else if (s.ph === 'e2') {
         if (s.hand.length > 7 && !s.nomax && !s.bf.some(function (p) { return C[p.k].noMax; })) { s.pend.push({ k: 'discard' }); continue; }
         clearEOT(s); emptyPool(s); if (s.imp && s.imp.length) { s.exile = s.exile.concat(s.imp); s.imp = []; }
-        if (s.xt > 0) { s.xt--; s.xn = (s.xn | 0) + 1; s.ph = 'xt'; } else { s.xn = 0; s.ph = 'ot'; others(s); }
+        if (s.xt > 0) { s.xt--; s.xn = (s.xn | 0) + 1; s.ph = 'xt'; if (s.fast && M.loop && M.loop(s)) win(s, ''); } else { s.xn = 0; s.ph = 'ot'; others(s); }
       }
       else break;
     }
@@ -432,7 +433,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   M.uniq = uniq;
   /* What it costs right now. a: the action, for spells with more than one way to pay. from 'k' is a copy made by Kefnet. */
   function castCost(s, k, from, a) {
-    var d = C[k], c = d.c, less = 0, i, w; if (from === 'free' || (a && a.dh !== undefined)) return M.cost(''); if (d.free && d.free(s, a)) return M.cost(''); if (a && a.alt && d.alts) c = d.alts[a.alt]; if (from === 'm' && d.mir) c = d.mir;
+    var d = C[k], c = d.c, less = 0, i, w; if (from === 'free' || (a && a.dh !== undefined)) return M.cost(''); if (d.free && d.free(s, a)) return M.cost(''); if (a && a.alt && d.alts) c = d.alts[a.alt]; if (from === 'm' && d.mir) c = d.mir; if (from === 'f' && d.fcost) c = d.fcost;
     if (from === 'c' && s.tax) less -= 2 * s.tax; if (from === 'k') less += 2; if (d.less) less += d.less(s);
     for (i = 0; i < s.bf.length; i++) { w = C[s.bf[i].k]; if (w.cheaper) less += w.cheaper(d); }
     if (!less) return c; var g = Math.max(0, c.g - less); return g === c.g ? c : { g: g, pips: c.pips, tot: c.tot - c.g + g, x: c.x, str: c.str };
@@ -447,7 +448,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     if (from === 't' && !(d.ty & 2)) return; if (d.needs && !d.needs(s)) return;
     var base = { t: 'cast', k: k, f: from }, plainOk = null;
     ways(s, k, from).forEach(function (o) {
-      var a = Object.assign({}, base, o); if (a.alt || a.x || (d.free && d.freeWay)) { if (!canPay(s, castCost(s, k, from, a), 0, a.x, d)) return; } else { if (plainOk === null) plainOk = canPay(s, castCost(s, k, from, a), 0, 0, d); if (!plainOk) return; } out.push(a);
+      var a = Object.assign({}, base, o); if (a.alt || a.x || (d.free && d.freeWay)) { if (!canPay(s, castCost(s, k, from, a), 0, a.xp === undefined ? a.x : a.xp, d)) return; } else { if (plainOk === null) plainOk = canPay(s, castCost(s, k, from, a), 0, 0, d); if (!plainOk) return; } out.push(a);
     });
     // Dream Halls: discard a card of the same colour instead
     if (d.col && s.bf.some(function (p) { return C[p.k].halls; })) uniq(s.hand).forEach(function (h) { if ((C[h].col & d.col) && (h !== k || from !== 'h' || s.hand.filter(function (z) { return z === k; }).length > 1)) ways(s, k, from).forEach(function (o) { if (!o.alt && !o.x) out.push(Object.assign({}, base, o, { dh: h })); }); });
@@ -471,7 +472,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     if (s.pend.length) return M.choices(s, s.pend[0]);
     if (s.ph === 'mull') return s.mul < 6 ? [{ t: 'keep' }, { t: 'mull' }] : [{ t: 'keep' }];
     if (s.ph === 'cb') return rushes(s).concat([{ t: 'dmg' }]);
-    if (s.ph === 'xt') return [{ t: 'next' }];
+    if (s.ph === 'xt') return M.loop && M.loop(s) ? [{ t: 'next' }, { t: 'claim' }] : [{ t: 'next' }];
     if (s.ph === 'da') { var at = s.bf.filter(function (p) { return canAttack(s, p); }), l = at.length && alive(s) ? [{ t: 'atk', can: at.map(function (p) { return p.i; }) }] : []; return M.mustAttack(s).length ? l : l.concat([{ t: 'noatk' }]); }
     var main = s.ph === 'm1' || s.ph === 'm2', hand = uniq(s.hand);
     if (!main && s.ph !== 'ot') return out;
@@ -505,7 +506,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
         all = all.filter(function (a) { return a.t !== 'cast' || !C[a.k].counters || C[a.k].counters(M.SPELLS[e.sp | 0], s); });
         all.forEach(function (a) { out.push({ act: a }); }); return out;
       },
-      go: function (s, e, a) { if (a.v === 'pass') { troubleHits(s, e); return; } if (a.act.t === 'cast' && C[a.act.k].counters) e.stop = 1; act(s, a.act); if (e.stop && a.act.t === 'cast') { s.pend.unshift({ k: 'countered', c: a.act.k, sp: e.sp }); } s.pend.push(e); }
+      go: function (s, e, a) { if (a.v === 'pass') { troubleHits(s, e); return; } var by = a.act.t === 'cast' && C[a.act.k].counters ? a.act.k : a.act.stop; if (by !== undefined) e.stop = 1; act(s, a.act); if (by !== undefined) s.pend.push({ k: 'countered', c: by, sp: e.sp }); s.pend.push(e); }
     }
   };
   M.PEND.respond.skip = function (s, e) { if (!e.stop) return false; troubleHits(s, e); return true; };
@@ -521,12 +522,12 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       case 'mull': s.mul++; deal(s); break;
       case 'land': if (a.f === 'e') s.imp.splice(s.imp.indexOf(a.k), 1); else s.hand.splice(s.hand.indexOf(a.k), 1); s.ld = (s.ld | 0) + 1; say(s, 'You play ' + C[a.k].n + (a.pay ? ' and pay 2 life' : '') + '.'); if (a.pay) life(s, -2); enter(s, [a.k], { pay: a.pay }); break;
       case 'cast':
-        d = C[a.k]; var paid = pay(s, castCost(s, a.k, a.f, a), 0, a.x, d);
+        d = C[a.k]; var paid = pay(s, castCost(s, a.k, a.f, a), 0, a.xp === undefined ? a.x : a.xp, d);
         if (a.dh !== undefined) { s.hand.splice(s.hand.indexOf(a.dh), 1); s.grave.push(a.dh); say(s, 'You discard ' + C[a.dh].n + ' to Dream Halls.'); }
         if (d.free && d.payFree && d.free(s, a)) d.payFree(s, a);
-        if (a.f === 'h') s.hand.splice(s.hand.indexOf(a.k), 1); else if (a.f === 't') { s.lib.pop(); s.kt--; } else if (a.f === 'e') s.imp.splice(s.imp.indexOf(a.k), 1); else if (a.f === 'f') s.fore = s.fore.filter(function (x) { return x[0] !== a.k; }); else if (a.f === 'c') { s.cz = 0; s.tax++; }
+        if (a.f === 'h' || a.f === 'm') s.hand.splice(s.hand.indexOf(a.k), 1); else if (a.f === 't') { s.lib.pop(); s.kt--; } else if (a.f === 'e') s.imp.splice(s.imp.indexOf(a.k), 1); else if (a.f === 'f') s.fore = s.fore.filter(function (x) { return x[0] !== a.k; }); else if (a.f === 'c') { s.cz = 0; s.tax++; }
         paid.forEach(function (q) { if (C[q.k].onSpent) C[q.k].onSpent(s, q, d); });
-        cast(s, a.k, a, a.f, 0); break;
+        cast(s, a.k, a, a.f, a.f === 'k' ? 1 : 0); break;
       case 'ab':
         p = byId(s, a.p); d = C[p.k].ab[a.a]; pay(s, d.c, d.tap || d.self || d.x ? p.i : 0, a.x, C[p.k].dino && !d.x ? { dino: true, abil: true } : null); if (d.tap) p.tp = 1; if (d.life) life(s, -d.life);
         say(s, C[p.k].n + ': ' + (typeof d.n === 'function' ? d.n(s, p, a) : d.n) + '.');
@@ -537,7 +538,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       case 'atk': attack(s, a.as); break; case 'combat': s.ph = 'bc'; break; case 'noatk': s.ph = 'm2'; s.went = 1; break;
       case 'dmg': damage(s); break;
       case 'end': s.ph = 'e1'; emptyPool(s); break;
-      case 'next': startTurn(s); break;
+      case 'next': startTurn(s); break; case 'claim': win(s, 'You show the table your loop.'); break;
       case 'ch': settle(s, a); break;
       default: throw new Error('unknown action ' + a.t);
     }
@@ -561,7 +562,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   function after(s, k, a) { var d = C[k]; if (a.back) s.hand.push(k); else if (d.exiles) s.exile.push(k); else if (d.toLib) { s.lib.push(k); shuffle(s); } else s.grave.push(k); }
   M.after = after;
   M.apply = function (s, a) { act(s, a); run(s); return s; };
-  M.startTurn = startTurn;
+  M.startTurn = startTurn; M.act = act;
 
   // ---- a short label for each choice
   M.label = function (s, a) {
@@ -576,7 +577,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       case 'hab': return 'Discard ' + C[a.k].n + ': ' + C[a.k].hab.n + (a.tg === undefined ? '' : ' (' + nm(a.tg) + ')');
       case 'tap': return 'Tap ' + nm(a.p) + ' for mana';
       case 'atk': return a.as ? 'Attack: ' + attackText(s, a.as) : 'Attack';
-      case 'dmg': return 'Deal damage'; case 'end': return 'End turn'; case 'next': return s.ph === 'xt' ? 'Take the extra turn' : 'Pass';
+      case 'dmg': return 'Deal damage'; case 'end': return 'End turn'; case 'claim': return 'Show the loop and win'; case 'next': return s.ph === 'xt' ? 'Take the extra turn' : 'Pass';
       case 'ch': var e = s.pend[0]; if (a.act) return M.label(s, a.act); if (a.v === 'pass') return 'Let it happen'; return M.PEND[e.k].lab ? M.PEND[e.k].lab(s, e, a) : C[a.k].n;
     }
     return a.t;

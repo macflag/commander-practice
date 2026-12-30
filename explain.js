@@ -67,7 +67,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     var extra = Object.keys(y.cast).filter(function (k) { return b.cast[k] === undefined; });
     miss.forEach(function (k, n) { missed.push(C[k].n); if (n < 2) add('cast', C[k].sn + (C[k].why ? ': ' + C[k].why.charAt(0).toLowerCase() + C[k].why.slice(1) : (C[k].ty & 2) && (C[k].kw & 1) ? ': another attacker with deathtouch, starting next turn.' : ' was a better use of the mana.')); });
     if (!miss.length && extra.length) add('wait', C[extra[0]].sn + ' can wait.' + (C[extra[0]].saves ? ' It\'s worth more as an answer when someone goes after your creatures.' : ''));
-    Object.keys(b.ab).forEach(function (key) { if (y.ab[key] === undefined && r.length < 3) { var d = C[+key.split(':')[0]]; if (d.why) add('ability', d.sn + ': ' + d.why.charAt(0).toLowerCase() + d.why.slice(1)); else if (d.ab[+key.split(':')[1]].pro) add('ability', d.sn + ' can proliferate now: one more poison on everyone who already has some.'); } });
+    Object.keys(b.ab).forEach(function (key) { if (y.ab[key] === undefined && r.length < 3 && miss.indexOf(key.split(':')[0]) < 0) { var d = C[+key.split(':')[0]]; if (d.why) add('ability', d.sn + ': ' + d.why.charAt(0).toLowerCase() + d.why.slice(1)); else if (d.ab[+key.split(':')[1]].pro) add('ability', d.sn + ' can proliferate now: one more poison on everyone who already has some.'); } });
     Object.keys(b.cast).forEach(function (k) { if (y.cast[k] !== undefined && b.target[k] !== y.target[k] && b.target[k] !== undefined && r.length < 3) { var t = M.byId(best.states[b.cast[k]], b.target[k]); if (t) add('aim', C[k].sn + ' does more on ' + C[t.k].sn + '.'); } });
     // the same card used the wrong way
     best.acts.forEach(function (a) { if (a.t !== 'cast' || a.mode === undefined || !C[a.k].modes || r.length > 2) return; you.acts.forEach(function (u) { if (u.t === 'cast' && u.k === a.k && u.mode !== a.mode) add('use', 'Use ' + C[a.k].sn + ' to ' + C[a.k].modes[a.mode] + ' here.' + (a.mode === 0 && !start.opp.some(function (o) { return !o.out && o.p; }) ? ' Proliferate does nothing until someone has poison.' : '')); }); });
@@ -87,6 +87,10 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     return { why: r.slice(0, 3), kinds: kinds.slice(0, 3), missed: missed.slice(0, 4) };
   };
 
+  /* The actions of a line, with what they were about, for spotting combo steps. */
+  function notes(p) { return p.acts.map(function (a, i) { var o = Object.assign({}, a), s = p.states[i], q; if (a.act) o = Object.assign({}, a.act); if (o.t === 'ch' && s.pend.length) o.pk = s.pend[0].k; if (o.t === 'ab' && (q = M.byId(s, o.p))) o.x0k = q.k; return o; }); }
+  /* A hint: the best play from here, and why it beats doing nothing. */
+  X.hint = function (an) { var s = an.start, best = B.path(an.best), l = M.legal(s), first = JSON.stringify(best.acts[0]), rest = l.filter(function (a) { return a.t === 'end' || a.t === 'next' || a.v === 'no' || a.v === 'n' || a.v === 'pass'; }).concat(l.slice().reverse()).filter(function (a) { return a.t !== 'atk' && JSON.stringify(a) !== first; }), why = [], last = best.acts[best.acts.length - 1]; if (rest.length) { try { why = X.reasons(s, best, { acts: [rest[0]], states: [s] }).why; } catch (e) { why = []; } } why = why.map(function (w) { return w.indexOf('You had a land') === 0 ? 'Play your land first. Missing one costs you mana every turn after.' : w; }); return { steps: labels(best), more: last.t !== 'end' && last.t !== 'next' && !result(best).won, why: why }; };
   /* Everything the page shows about one stretch of play. s is the position just before the last action. */
   X.stretch = function (an, you) {
     var last = you.acts.length - 1, j = B.judge(an, you.states[last], you.acts[last]), loss = j.raw < Math.max(0.03, 2 * j.se) ? 0 : j.raw;
@@ -94,8 +98,12 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     var mine = {}; you.acts.forEach(function (a) { mine[JSON.stringify(a)] = 1; });
     var top = an.best, like = -1; an.kept.forEach(function (l) { if (l.n < an.kept[0].n || B.mean(l) - B.mean(an.best) > 0.015) return; var p = B.path(l), n = 0; p.acts.forEach(function (a) { n += mine[JSON.stringify(a)] ? 1 : -0.3; }); if (n > like) { like = n; top = l; } });
     var best = B.path(top), la = best.acts[best.acts.length - 1], sees = la.t !== 'end' && la.t !== 'next' && !result(best).won;
-    var y = loss ? X.reasons(an.start, best, you) : { why: [], kinds: [], missed: [] };
-    return { loss: loss, se: j.se, you: labels(you), best: labels(best), why: y.why, kinds: y.kinds, missed: y.missed, more: sees, gainYou: gain(you, an.start), gainBest: gain(best, an.start), tried: an.count, ph: an.start.ph, ev: an.start.pend.length && an.start.pend[0].k === 'respond' ? M.ask(an.start) : '' };
+    var y = loss ? X.reasons(an.start, best, you) : { why: [], kinds: [], missed: [] }, lesson = null;
+    if (loss && M.COMBO && M.DECKS[an.start.deck].combo && M.COMBO.missed(an.start, notes(best), notes(you))) { // a step of a combo was there and wasn't taken
+      var end = M.clone(best.states[best.states.length - 1]); if (la.t !== 'end' && la.t !== 'next') { M.reshuffleUnseen(end, 4242); M.apply(end, la); } lesson = M.COMBO.lesson(an.start, end.over ? M.COMBO.best(an.start).id : M.COMBO.best(end).id);
+      y.why = ['This was a step toward the ' + lesson.n + '.'].concat(y.why).slice(0, 3); y.kinds = ['combo'].concat(y.kinds).slice(0, 3);
+    }
+    return { loss: loss, se: j.se, you: labels(you), best: labels(best), why: y.why, kinds: y.kinds, missed: y.missed, lesson: lesson, more: sees, gainYou: gain(you, an.start), gainBest: gain(best, an.start), tried: an.count, ph: an.start.ph, ev: an.start.pend.length && an.start.pend[0].k === 'respond' ? M.ask(an.start) : '' };
   };
 
   // ---- opening hands

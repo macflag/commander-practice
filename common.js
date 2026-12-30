@@ -4,7 +4,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
 (function (M) {
   var C = M.CARDS, K = M.KW, add = M.add;
   function sub(n) { return function (d) { return (d.ty & 1) && d.sub.indexOf(n) >= 0; }; }
-  var FILT = M.FILT = { creature: function (d) { return d.ty & 2; }, basic: function (d) { return d.basic; }, forest: sub('Forest'), heath: function (d) { return sub('Forest')(d) || sub('Plains')(d); }, farseek: function (d) { return sub('Plains')(d) || sub('Mountain')(d); } };
+  var FILT = M.FILT = { creature: function (d) { return d.ty & 2; }, basic: function (d) { return d.basic; }, forest: sub('Forest'), heath: function (d) { return sub('Forest')(d) || sub('Plains')(d); }, island: sub('Island'), artifact: function (d) { return d.ty & 4; }, artifact2: function (d) { return (d.ty & 4) && d.c.tot === 2; }, mv2: function (d) { return !(d.ty & 1) && d.c.tot === 2; }, spell: function (d) { return d.ty & 48; }, sorcery: function (d) { return d.ty & 32; }, bluinst: function (d) { return (d.ty & 16) && (d.col & 2); }, farseek: function (d) { return sub('Plains')(d) || sub('Mountain')(d); } };
 
   /* Search your library. to: top, hand, bf (play), bft (play, tapped), split (first tapped into play, second to hand).
      auto: no need to ask when there is only one kind to find. any: the same name may be taken twice. */
@@ -12,7 +12,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
   M.PEND.find = {
     ask: function (s, e) { return e.ask; },
     opts: function (s, e) {
-      var o = []; M.uniq(s.lib.slice().sort(function (a, b) { return a - b; })).forEach(function (x) { if (!FILT[e.ok](C[x])) return; if (!e.any && (e.got.indexOf(x) >= 0 || (e.got.length && x < e.got[e.got.length - 1]))) return; if (e.to === 'bf' && C[x].shock) o.push({ k: x, pay: 1 }, { k: x, pay: 0 }); else o.push({ k: x }); });
+      var o = []; M.uniq(s.lib.slice().sort(function (a, b) { return a - b; })).forEach(function (x) { if (!FILT[e.ok](C[x]) || (e.max !== undefined && C[x].c.tot > e.max)) return; if (!e.any && (e.got.indexOf(x) >= 0 || (e.got.length && x < e.got[e.got.length - 1]))) return; if (e.to === 'bf' && C[x].shock) o.push({ k: x, pay: 1 }, { k: x, pay: 0 }); else o.push({ k: x }); });
       return e.auto && o.length ? o : o.concat([{ v: 'none' }]);
     },
     skip: function (s, e) { if (!e.auto) return false; var o = this.opts(s, e); if (o.length > 1) return false; this.go(s, e, o[0]); return true; },

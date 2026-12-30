@@ -13,13 +13,14 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   B.cost = function (s) {
     var P = M.PLAY[s.deck], need = P.need || function (z, o) { return 10 - o.p; }, last = 0, sum = 0, n = s.opp.length, t = M.when(s), left = s.opp.filter(function (o) { return !o.out; }).map(function (o) { return need(s, o); }).sort(function (a, c) { return a - c; });
     s.opp.forEach(function (o) { if (o.out) { sum += o.out; if (o.out > last) last = o.out; } });
-    if (left.length) { var r = P.rate(s) + (P.base || 2), at = t + 0.5; left.forEach(function (x) { at += Math.min(8, Math.max(0.3, x / r)); sum += at; last = Math.max(last, at); }); }
+    if (left.length && P.est) { last = sum = 0; left.forEach(function () { last = t + P.est(s); }); sum = last * n; }
+    else if (left.length) { var r = P.rate(s) + (P.base || 2), at = t + 0.5; left.forEach(function (x) { at += Math.min(8, Math.max(0.3, x / r)); sum += at; last = Math.max(last, at); }); }
     var lost = Math.max(0, 40 - s.life), v = 0.6 * last + 0.4 * sum / n + lost * 0.01 + Math.max(0, 20 - s.life) * 0.04 + (s.xc || 0);
     return s.over < 0 ? v + 10 : v;
   };
   /* Take action a from s, then let the quick player finish. */
   B.trial = function (s, a, seed) {
-    var P = M.PLAY[s.deck], t = M.clone(s), stop = s.turn + (P.go || B.GO), n = 0; M.reshuffleUnseen(t, seed);
+    var P = M.PLAY[s.deck], t = M.clone(s), stop = s.turn + (P.go || B.GO), n = 0; M.reshuffleUnseen(t, seed); t.fast = 1;
     if (a) M.apply(t, a);
     while (!t.over && t.turn < stop && n++ < 1200) M.apply(t, P.step(t));
     return B.cost(t);
@@ -36,7 +37,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
 
   // ---- every sensible line from here to the next new card or the end of the turn
   function moves(s) {
-    var P = M.PLAY[s.deck], out = [], L = M.legal(s);
+    var P = M.PLAY[s.deck], out = [], L = M.legal(s); if (s.ph === 'xt') return L.slice(-1); // a loop is a win, not another lap
     L.forEach(function (a) {
       if (a.t === 'atk') {
         P.splits(s, a.can).forEach(function (as) { out.push({ t: 'atk', as: as }); });
@@ -45,6 +46,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
         if (home.length && home.length < a.can.length && s.hand.length) P.splits(s, home).slice(0, 3).forEach(function (as) { out.push({ t: 'atk', as: as }); });
       } else if (P.worthTrying(s, a)) out.push(a);
     });
+    if (s.pend.length && s.pend[0].k === 'find' && out.length > 1) out = out.filter(function (a) { return a.v !== 'none'; });
     if (s.pend.length && out.length > 14) { // long lists (tutors): the most useful ones
       var x = P.look(s); out.sort(function (a, b) { return (b.k === undefined ? 0 : P.worth(s, b.k, x)) - (a.k === undefined ? 0 : P.worth(s, a.k, x)); }); out = out.slice(0, 14);
     }
@@ -78,6 +80,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   function mean(l) { return l.sum / l.n; }
   B.mean = mean;
 
+  function size(l) { var a = path(l).acts; return a.length - (a.some(function (x) { return x.t === 'atk'; }) ? 2.5 : 0); } // an attack is free, so prefer showing it
   /* Compare everything, a few trials each at first, then more for the ones still in the running. */
   B.analyze = function (start, effort) {
     start = M.clone(start); // the caller may go on playing
@@ -90,7 +93,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     }
     if (l.length === 1) more(l[0], Math.round(60 * e), base);
     // of the ones that are as good as each other, show the simplest
-    var top = l[0]; l.forEach(function (x) { if (x.n === top.n && mean(x) - mean(l[0]) < 0.015 && path(x).acts.length < path(top).acts.length) top = x; });
+    var top = l[0]; l.forEach(function (x) { if (x.n === top.n && mean(x) - mean(l[0]) < 0.015 && size(x) < size(top)) top = x; });
     return { start: start, best: top, kept: l, all: r.list, count: r.list.length, nodes: r.nodes, cut: r.cut, base: base };
   };
   /* How much slower is what the player did? s is the position just before their last action a. */

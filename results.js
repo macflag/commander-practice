@@ -7,7 +7,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
 
   // ---- the kinds of mistake (explain.js names the kind; the first reason given is the one that counts)
   R.KINDS = {
-    win: 'Missed a win', knock: 'Missed knocking someone out', land: 'Didn\'t play a land', landpick: 'Played the wrong land', attack: 'Left attackers at home', home: 'Attacked with a creature you needed for mana',
+    combo: 'Missed a step of a combo', win: 'Missed a win', knock: 'Missed knocking someone out', land: 'Didn\'t play a land', landpick: 'Played the wrong land', attack: 'Left attackers at home', home: 'Attacked with a creature you needed for mana',
     hold: 'Didn\'t keep mana for protection', save: 'Answered trouble badly', cast: 'Cast the wrong card, or missed one', wait: 'Cast something that could wait', ability: 'Didn\'t use an ability', aim: 'Aimed a card at the wrong thing',
     use: 'Used a card the wrong way', order: 'Right cards, wrong order', who: 'Attacked the wrong player', find: 'Searched for the wrong card', choice: 'Gave the weaker answer to a question', other: 'Small differences'
   };
@@ -40,10 +40,11 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   function avg(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : 0; }
   R.games = function (list) {
     var by = {}, o = []; list.forEach(function (r) { if (r.kind === 'quick' || !r.game) return; var g = by[r.game]; if (!g) { g = by[r.game] = { game: r.game, deck: r.deck, at: r.at, tr: r.tr, turns: [], hands: [], won: null, lost: false, avg: null }; o.push(g); } if (r.kind === 'turn') g.turns.push(r); else if (r.kind === 'hand') g.hands.push(r); else if (r.kind === 'end') { g.end = r; if (r.won > 0) g.won = r.won; else g.lost = true; } });
-    o.forEach(function (g) { var f = g.turns.filter(function (t) { return !t.redo; }); g.avg = f.length ? Math.round(avg(f.map(function (t) { return t.score; }))) : g.end && g.end.avg !== undefined ? g.end.avg : null; }); return o.sort(function (a, b) { return a.at - b.at; });
+    o.forEach(function (g) { var f = g.turns.filter(function (t) { return !t.redo && !(t.hint > 1); }); g.avg = f.length ? Math.round(avg(f.map(function (t) { return t.score; }))) : g.end && g.end.avg !== undefined ? g.end.avg : null; }); return o.sort(function (a, b) { return a.at - b.at; });
   };
   R.summary = function (list) {
-    var turns = list.filter(function (r) { return r.kind === 'turn' && !r.redo; }), hands = list.filter(function (r) { return r.kind === 'hand' || r.kind === 'quick'; }), games = R.games(list), costs = {}, cards = {}, by = {}, lands = {};
+    var turns = list.filter(function (r) { return r.kind === 'turn' && !r.redo && !(r.hint > 1); }), // a turn played from the answer doesn't count
+       hands = list.filter(function (r) { return r.kind === 'hand' || r.kind === 'quick'; }), games = R.games(list), costs = {}, cards = {}, by = {}, lands = {};
     turns.forEach(function (t) {
       var b = by[t.turn] = by[t.turn] || { turn: t.turn, n: 0, sum: 0 }; b.n++; b.sum += t.score;
       (t.parts || []).forEach(function (p) { if (!(p.loss > 0)) return; var k = (p.kinds || [])[0] || 'other', c = costs[k] = costs[k] || { kind: k, label: R.KINDS[k] || k, n: 0, loss: 0 }; c.n++; c.loss += p.loss; if (!c.last || t.at >= c.last.at) c.last = { at: t.at, turn: t.turn, why: (p.why || [])[0] }; (p.missed || []).forEach(function (n) { cards[n] = (cards[n] || 0) + 1; }); });
@@ -65,10 +66,10 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   function day(t) { return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
   function handLine(h) { return '  Hand: ' + h.hand + '\n  ' + (h.kept ? 'Kept' : 'Sent back') + '. ' + h.score + (h.loss > 0 ? '. The coach would ' + (h.keep ? 'keep it' : 'take a new hand') + ' (cost ' + h.loss.toFixed(2) + ' of a turn)' : h.close ? '. Close call' : '') + '. ' + (h.why || []).join(' '); }
   function turnLine(t) {
-    var o = 'Turn ' + t.turn + (t.redo ? ', try ' + (t.redo + 1) : '') + ': ' + t.score; if (!t.parts) return o + ' (no details kept)';
+    var o = 'Turn ' + t.turn + (t.redo ? ', try ' + (t.redo + 1) : '') + (t.hint ? t.hint > 1 ? ', saw the answer' : ', used a hint' : '') + ': ' + t.score; if (!t.parts) return o + ' (no details kept)';
     if (!(t.loss > 0)) return o + '. ' + t.parts.map(function (p) { return p.you.join(' > '); }).join(' > ');
     o += ' (cost ' + t.loss.toFixed(2) + ' of a turn)\n  Hand: ' + t.hand + '\n  Table: ' + (t.table || 'nothing') + '\n  Opponents: ' + t.poison + '. Your life ' + t.life;
-    t.parts.forEach(function (p) { if (p.ev) o += '\n  ' + p.ev; o += '\n  Did: ' + p.you.join(' > '); if (p.loss > 0) o += '\n  Best: ' + p.best.join(' > ') + (p.more ? ' > then decide' : '') + '\n  Why: ' + p.why.join(' ') + ' [' + (p.kinds || []).join(', ') + ', ' + p.loss.toFixed(2) + ']'; }); return o;
+    t.parts.forEach(function (p) { if (p.ev) o += '\n  ' + p.ev; o += '\n  Did: ' + p.you.join(' > '); if (p.loss > 0) o += '\n  Best: ' + p.best.join(' > ') + (p.more ? ' > then decide' : '') + '\n  Why: ' + p.why.join(' ') + (p.combo ? ' (combo: ' + p.combo + ')' : '') + ' [' + (p.kinds || []).join(', ') + ', ' + p.loss.toFixed(2) + ']'; }); return o;
   }
   R.lines = function (r) { return r.kind === 'turn' ? turnLine(r) : r.kind === 'end' ? (r.won > 0 ? 'Won on turn ' + r.won : 'Lost') + (r.avg !== undefined ? ', average ' + r.avg : '') : 'Opening hand\n' + handLine(r); };
   R.text = function (list) {

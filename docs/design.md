@@ -26,6 +26,8 @@ possible: with nobody interfering, almost any hand of cheap creatures looks fine
 - Vorinclex doubles Fynn's two poison. No official ruling confirms it.
 - Pantlaza: lands that name a type always name Dinosaur. A spell taken from an opponent is a plain 3/3. Runic Armasaur draws
   every second round. Bronzebeak Foragers' second ability and Etali's life payment are left out.
+- Kefnet: other people's turns are one turn, so one "first card" for Kefnet instead of three. Rhystic Study and Mystic Remora
+  each draw one card a round. Opponents vote for money on Expropriate. Prismatic Lens can't turn mana blue.
 - Legolas's Quick Reflexes never deals its damage. Bow of Nylea has no "2 damage to a flier" choice.
 - Other players' turns are one stop, just before your next turn. Flash cards and instants can be saved for it, which sets
   their mana aside.
@@ -34,7 +36,15 @@ possible: with nobody interfering, almost any hand of cheap creatures looks fine
 **Card sizes.** `fit()` in `app.js` picks the largest cards that keep the whole hand and table in view, after every change.
 Cards are always shown whole. Lands are smaller than the rest. Only a very full table scrolls.
 
+**Kefnet's combos.** `combo.js` ranks the six ways to win by how many turns away they are. The stand-in player steers by it,
+and the hint and the lesson on the score page are written from it. Time is counted in rounds, so extra turns are free. A
+trial counts as won once a loop can repeat by itself; the player gets a button to end the game there. Counterspells can
+only be cast at the opponents' removal. A turn played after "Show me the play" is left out of the averages.
+
+**Sending results** is off by default. The store only adds, and its address is typed in on each device, so it isn't in
+this code.
+
 **Adding a deck:** a card file like `fynn.js`, a stand-in player like `fynn-play.js`, pictures in `pics.js`, a table from
 `tools/hands.js` and `tools/hands-table.js`, tests, and an entry in `DECKS` in `app.js`.
 
-**Later:** the other two decks, then computer players with difficulty levels, using the same move-picker.
+**Later:** computer players with difficulty levels, using the same move-picker.
