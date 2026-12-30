@@ -14,7 +14,8 @@ has been opened with one.
   file has to be added to its list.
 - `docs/design.md` how it works, what is simplified, and how to add a deck.
 
-**Test:** `node --test tests/`. **Try it locally:** `node tools/serve.js`, then http://localhost:8123.
+**Test:** `node --test tests/`, then `node tests/browser.js play 7 1` with the local server running. Run both after any change.
+`node tests/browser.js offline <address>` checks that it opens with no network. **Try it locally:** `node tools/serve.js`, then http://localhost:8123.
 `tools/coach-check.js` checks that following the coach wins sooner; run it after changing how plays are compared.
 
 Unofficial fan content, not made or approved by Wizards of the Coast. Card pictures load from Scryfall and are not stored

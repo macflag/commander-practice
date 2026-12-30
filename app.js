@@ -123,7 +123,7 @@
   }
   function groups(s, f) { var m = {}, o = []; s.bf.filter(f).forEach(function (p) { var k = [p.k, p.tp, p.sk, p.c, p.at, p.an, p.pw, M.isCreature(p) && s.bf.some(function (q) { return q.at === p.i; }) ? p.i : ''].join(); if (!m[k]) { m[k] = []; o.push(m[k]); } m[k].push(p); }); return o; }
   function playView() {
-    var s = G.s, L = s.pend.length ? [] : M.legal(s), can = {}, main = s.ph === 'm1' || s.ph === 'm2', mana = M.manaLeft(s), atk = L.filter(function (a) { return a.t === 'atk'; })[0], end = L.filter(function (a) { return a.t === 'end'; })[0];
+    var s = G.s, L = s.pend.length ? [] : M.legal(s), can = {}, main = s.ph === 'm1' || s.ph === 'm2', mana = M.manaLeft(s), must = s.ph === 'm1' ? M.mustAttack(s) : [], atk = L.filter(function (a) { return a.t === 'atk'; })[0], end = L.filter(function (a) { return a.t === 'end'; })[0];
     L.forEach(function (a) { if ((a.t === 'cast' && a.f === 'h') || a.t === 'land' || a.t === 'hab') can[a.k] = 1; });
     var top = s.kt && s.bf.some(function (p) { return C[p.k].peek; }) ? s.lib[s.lib.length - 1] : -1, cmdOk = L.some(function (a) { return a.t === 'cast' && a.f === 'c'; }), z = '';
     function zone(f, cls) { var g = groups(s, f); return g.length ? '<div class="zone ' + (cls || '') + '">' + g.map(function (ps) { return permView(s, ps, L); }).join('') + '</div>' : ''; }
@@ -131,7 +131,7 @@
     var bar;
     if (s.ph === 'ot') bar = btn('act', 'Go to my next turn', 'go', JSON.stringify({ t: 'next' }));
     else if (s.ph === 'cb') bar = btn('act', 'Deal damage', 'go', JSON.stringify({ t: 'dmg' }));
-    else bar = (atk ? btn('attack', 'Attack', 'go') : '') + btn('end', end ? 'End turn' : esc(C[M.mustAttack(s)[0].k].sn) + ' has to attack', atk ? '' : 'go', undefined, !end);
+    else bar = (atk ? btn('attack', 'Attack', 'go') : '') + btn('end', !end && must.length ? esc(C[must[0].k].sn) + ' has to attack' : 'End turn', atk ? '' : 'go', undefined, !end);
     var phase = s.ph === 'ot' ? 'Everyone else\'s turns. Use your spare mana now, or go on.' : s.ph === 'cb' ? 'You\'re attacking. Tap Wasteland Viper to use it now, or deal damage.' : s.ph === 'm1' ? 'Your turn' + (atk ? ', before attacking' : '') : 'Your turn, after attacking';
     var news = G.news.filter(function (t) { return t[0] !== '—' && t.indexOf('You keep') !== 0; }).slice(-3).join(' ');
     return '<div class="top"><button data-do="home" aria-label="Home">‹</button><b>Turn ' + s.turn + '</b><span class="mut sm">' + s.life + ' life</span><span class="sp"></span>' + (G.undo.length ? '<button data-do="undo">Undo</button>' : '') + '<button data-do="more">More</button></div>' + opps(s) +
