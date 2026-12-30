@@ -143,6 +143,7 @@
   function card(k) { var d = C[k]; if (!M.PICS[d.n]) return '<span class="card"><span>' + esc(d.n) + '<br>' + esc(costText(d)) + '</span></span>'; return '<span class="card"><span>' + esc(d.n) + '<br>' + esc(costText(d)) + '</span><img src="' + PIC + M.PICS[d.n] + '" alt="' + esc(d.n) + '" crossorigin="anonymous" draggable="false" onerror="this.remove()"></span>'; }
   function costText(d) { return (d.ty & 1) ? 'Land' : d.c.tot + ' mana' + (d.p !== undefined ? ', ' + d.p + '/' + d.t : ''); }
   function btn(act, t, cls, arg, dis) { return '<button class="btn ' + (cls || '') + '" data-do="' + act + '"' + (arg !== undefined ? ' data-arg="' + esc(arg) + '"' : '') + (dis ? ' disabled' : '') + '>' + t + '</button>'; }
+  function whose(s, r) { if (r[0] === 'o') return M.OPP[+r[1]]; var p = M.ref(s, r); return p ? M.OPP[p.w - 1] + '\'s ' + C[p.k].sn : 'it'; }
   function many(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
   function home() {
@@ -184,7 +185,7 @@
   function opps(s) {
     return '<div class="opps">' + s.opp.map(function (o, i) {
       var tox = D().goal === 'poison', p = tox ? Math.min(10, o.p) : 10 - Math.ceil(Math.max(0, Math.min(40, o.l)) / 4), u = ''; for (var j = 0; j < 10; j++) u += '<u class="' + (j < p ? (p >= 7 ? 'w' : 'f') : '') + '"></u>';
-      return '<div class="opp' + (o.out ? ' out' : '') + '"><div class="n"><span>' + M.OPP[i] + '</span><span>' + (o.out ? 'Out' : tox ? o.p : o.l) + '</span></div><div class="pips" role="img" aria-label="' + (tox ? o.p + ' of 10 poison' : o.l + ' life left') + '">' + u + '</div><small>' + (o.out ? 'Turn ' + o.out : many(o.cr.length, 'creature') + (o.ar ? ', 1 artifact' : '')) + '</small></div>';
+      return '<div class="opp' + (o.out ? ' out' : '') + '"><div class="n"><span>' + M.OPP[i] + '</span><span>' + (o.out ? 'Out' : tox ? o.p : o.l) + '</span></div><div class="pips" role="img" aria-label="' + (tox ? o.p + ' of 10 poison' : o.l + ' life left') + '">' + u + '</div><small>' + (o.out ? 'Turn ' + o.out : many(M.foeCreatures(s, i).length, 'creature') + (o.bf.some(function (p) { return C[p.k].ty & 4; }) ? ', 1 artifact' : '')) + '</small></div>';
     }).join('') + '</div>';
   }
   function permView(s, ps, legal) {
@@ -313,7 +314,7 @@
     if (acts[0].dh !== undefined) return show('<h2>Which card do you discard?</h2><div class="pick">' + M.uniq(acts.map(function (a) { return a.dh; })).map(function (h) { var l = acts.filter(function (a) { return a.dh === h; }); return '<button data-do="' + (l.length > 1 ? 'targets' : 'act') + '" data-arg="' + esc(JSON.stringify(l.length > 1 ? l.map(function (a) { return a; }) : l[0])) + '">' + card(h) + esc(C[h].sn) + '</button>'; }).join('') + '</div>');
     return show('<h2>On what?</h2><div class="pick">' + acts.map(function (a) {
       var arg = ' data-do="act" data-arg="' + esc(JSON.stringify(a)) + '"';
-      var d = C[a.k], inG = a.t === 'cast' && d.inGrave, p = typeof a.tg === 'number' && !inG ? M.byId(s, a.tg) : null, cap = inG ? C[a.tg].n : p ? C[p.k].sn + (p.tp ? ', tapped' : '') : a.tg ? M.OPP[+a.tg[1]] + '\'s side' : 'No target'; if (a.o !== undefined) cap += ' against ' + M.OPP[a.o];
+      var d = C[a.k], inG = a.t === 'cast' && d.inGrave, p = typeof a.tg === 'number' && !inG ? M.byId(s, a.tg) : null, cap = inG ? C[a.tg].n : p ? C[p.k].sn + (p.tp ? ', tapped' : '') : a.tg ? whose(s, a.tg) : 'No target'; if (a.foe !== undefined) cap += ' against ' + whose(s, a.foe);
       return '<button' + arg + '>' + (inG ? card(a.tg) : p ? card(p.k) : '<span class="card"><span>' + esc(cap) + '</span></span>') + esc(cap) + '</button>';
     }).join('') + '</div>');
   }

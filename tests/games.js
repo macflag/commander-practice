@@ -5,7 +5,7 @@ function sound(s, what) {
   ok(real === 100, real + ' cards after ' + what); ok(s.pool.every(x => x >= 0) && s.kt >= 0 && s.kt + s.kb <= s.lib.length, 'counts after ' + what); ok(s.bf.every(p => !p.at || M.byId(s, p.at)), 'attached to nothing after ' + what); ok(new Set(s.bf.map(p => p.i)).size === s.bf.length); ok(s.opp.every(o => o.out || (o.p < 10 && o.l > 0) || s.over), 'someone should be out after ' + what);
   const cmd = M.DECKS[s.deck].cmd, C = M.CARDS, still = !s.pend.length && !s.over;
   ok(!s.grave.includes(cmd) && !s.exile.includes(cmd), 'the commander is lost after ' + what); ok(!s.grave.some(k => C[k].toLib), 'a card that never goes to the graveyard is there after ' + what); ok([s.hand, s.lib, s.grave, s.exile, s.imp].every(l => l.every(k => !C[k].tok)), 'a token left play after ' + what);
-  ok(s.opp.every(o => o.cr.every(x => x >= 1)), 'a dead creature of theirs after ' + what); if (still && s.ph === 'ot') ok(!s.oi, 'stopped too early after ' + what);
+  ok(s.opp.every(o => o.out || o.bf.every(p => p.w > 0 && (!M.isCreature(p) || M.tough(s, p) > 0))), 'a dead creature of theirs after ' + what); if (still && s.ph === 'ot') ok(!s.oi, 'stopped too early after ' + what);
   if (still) for (const p of s.bf) { if (p.at) ok(M.isCreature(M.byId(s, p.at)), C[p.k].n + ' on something that is no creature after ' + what); if (M.isCreature(p)) { const w = M.tough(s, p); ok(w > 0, C[p.k].n + ' with toughness ' + w + ' after ' + what); ok(p.dm < w || (M.kws(s, p) & 32), C[p.k].n + ' should be dead after ' + what); } ok(!C[p.k].aura || p.at, 'an Aura on nothing after ' + what); }
 }
 /* The ordinary player follows the rules too: every move it makes is one the player could make. */

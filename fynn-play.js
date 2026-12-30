@@ -19,7 +19,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       if (d.onCastC) x.whis = 1; if (d.onEnter && d.ty === 8) x.proj = 1; if (d.late || d.onLand) x.prol++;
       if (d.onHit && !d.late && p.k !== FYNN) x.eng++;
     }
-    for (i = 0; i < s.opp.length; i++) { p = s.opp[i]; if (p.out) continue; x.a++; if (p.p > 0) x.pz++; x.need += Math.max(0, 10 - p.p); if (p.cr.length > x.maxcr) x.maxcr = p.cr.length; }
+    for (i = 0; i < s.opp.length; i++) { p = s.opp[i]; if (p.out) continue; x.a++; if (p.p > 0) x.pz++; x.need += Math.max(0, 10 - p.p); var nc = M.foeCreatures(s, i).length; if (nc > x.maxcr) x.maxcr = nc; }
     for (i = 0; i < s.hand.length; i++) if (C[s.hand[i]].ty & 2) x.hc++;
     x.h = 2 * x.v;
     var hitters = x.dt + (x.all ? x.oth : 0);
@@ -56,7 +56,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   val('Tyrranax Rex', function (s, x) { return P.big * (4 + (x.all && x.fy ? 2 : 0)) * x.v * x.L; });
   val('Vorinclex, Monstrous Raider', function (s, x) { return x.v > 1 ? 0 : P.big * (x.rate + 1 + (x.all && x.fy ? 4 : 0)) * x.L * 0.9; });
   val('Hornet Queen', function (s, x) { return P.big * 5 * x.h * vL(x) * 0.85; });
-  val('Defense of the Heart', function (s, x) { var soon = s.opp.some(function (o) { return !o.out && o.cr.length >= 3; }); return x.L > 1.2 ? P.big * (soon ? 6 * x.L : 2.2 * vL(x)) : 0; });
+  val('Defense of the Heart', function (s, x) { var soon = x.maxcr >= 3; return x.L > 1.2 ? P.big * (soon ? 6 * x.L : 2.2 * vL(x)) : 0; });
   val('Elven Chorus', function (s, x) { return P.eng * (P.card * 0.8 * vL(x) + 0.5 * x.cr); });
   val('Sol Ring', function (s, x) { return P.mana * Math.max(0.3, 5 - x.lands * 0.6); });
   val('Nature\'s Lore', function (s, x) { return P.mana * Math.max(0.2, (5 - x.lands) * 0.55); });
@@ -223,7 +223,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       }
       if (d.aura) { var t = bestTarget(s, x, function (p) { return (M.canAttack(s, p) ? 1 : 0) + ((M.kws(s, p) & 2) ? 3 : 0); }); if (!t) return; a.tg = t.i; }
       if (c === K['Smell Fear']) { var m = M.myCreatures(s)[0]; if (!m) return; a.tg = m.i; }
-      if (c === K['Infectious Bite']) { var m2 = M.myCreatures(s)[0], oi = -1; s.opp.forEach(function (o, q) { if (!o.out && o.cr.length && (oi < 0 || o.cr.length < s.opp[oi].cr.length)) oi = q; }); if (!m2 || oi < 0) return; a.tg = m2.i; a.o = oi; }
+      if (c === K['Infectious Bite']) { var m2 = M.myCreatures(s)[0], oi = firstWith(s); if (!m2 || !oi) return; a.tg = m2.i; a.foe = oi; }
       if (c === K['Thirsting Roots']) a.mode = (x.lands < 5 && !s.ld && !hasLand(s)) || !y.pz ? 0 : 1;
       if (c === K['Unnatural Restoration']) { var bg = null, bv = -1; M.uniq(s.grave).forEach(function (g) { if (C[g].ty & 48) return; var vv = (C[g].ty & 1) ? 0.1 : worth(s, g, x); if (vv > bv) { bv = vv; bg = g; } }); if (bg === null) return; a.tg = bg; v += bv * 0.4; }
       if (v < 0.04) return;
@@ -276,8 +276,8 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
         if (d.n === 'Beast Within') return false;
         if (a.k === TUT && s.ph !== 'ot') return s.hand.indexOf(K.Harmonize) >= 0 || s.bf.some(function (q) { var w = C[q.k]; return w.onCastC || (w.onEnter && w.ty === 8) || q.k === WAR || (w.onHit && !w.late && q.k !== FYNN); });
         if (d.saves) { if (!s.bf.some(function (q) { return C[q.k].onAim; }) && !(d.n === 'Snakeskin Veil' && (M.kws(s, M.byId(s, a.tg)) & 2))) return false; p = M.byId(s, a.tg); if (!p || !M.isCreature(p)) return false; return d.n === 'Snakeskin Veil' ? (M.kws(s, p) & 2) || p === M.myCreatures(s)[0] : p === M.myCreatures(s)[0]; }
-        if (d.n === 'Smell Fear') return a.o === undefined ? a.tg === M.myCreatures(s)[0].i : (C[M.byId(s, a.tg).k].onHurt && a.o === firstWith(s));
-        if (d.n === 'Infectious Bite') return a.tg === M.myCreatures(s)[0].i && a.o === firstWith(s);
+        if (d.n === 'Smell Fear') return a.foe === undefined ? a.tg === M.myCreatures(s)[0].i : (C[M.byId(s, a.tg).k].onHurt && a.foe === firstWith(s));
+        if (d.n === 'Infectious Bite') return a.tg === M.myCreatures(s)[0].i && a.foe === firstWith(s);
         if (d.aura) { p = M.byId(s, a.tg); return M.canAttack(s, p) && ((M.kws(s, p) & 2) || !s.bf.some(function (q) { return M.canAttack(s, q) && (M.kws(s, q) & 2); })) && p === s.bf.filter(function (q) { return M.canAttack(s, q) && (M.kws(s, q) & 2) === (M.kws(s, p) & 2); })[0]; }
         return true;
       case 'ab':
@@ -297,7 +297,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       default: return true;
     }
   }
-  function firstWith(s) { var b = -1; s.opp.forEach(function (o, i) { if (!o.out && o.cr.length && (b < 0 || o.cr.length < s.opp[b].cr.length)) b = i; }); return b; }
+  function firstWith(s) { return M.refs(s, M.isCreature)[0]; }
   function poisonPerTurn(s) { var x = look(s); return x.rate; }
 
   M.PLAY = M.PLAY || {};

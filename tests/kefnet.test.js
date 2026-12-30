@@ -1,6 +1,6 @@
 // The Kefnet deck: the cards, the loops, the planner and the lessons. Run: node --test tests/
 const test = require('node:test'), eq = require('node:assert').deepStrictEqual, ok = require('node:assert').ok;
-const S = require('./setup.js'), { M, C, k, id, has, inHand, cast, atk, can, canCast } = S, B = M.BRAIN, X = M.EXPLAIN, Z = M.COMBO, KEF = 'God-Eternal Kefnet';
+const S = require('./setup.js'), { crOf, arOf, foe, M, C, k, id, has, inHand, cast, atk, can, canCast } = S, B = M.BRAIN, X = M.EXPLAIN, Z = M.COMBO, KEF = 'God-Eternal Kefnet';
 const table = o => S.table(Object.assign({ deck: 'kefnet' }, o)), I = n => Array(n).fill('Island'), ans = (s, x) => M.apply(s, Object.assign({ t: 'ch' }, x)), pick = (s, f) => { const a = M.legal(s).find(f); ok(a, 'no such choice: ' + M.ask(s) + ' ' + JSON.stringify(M.legal(s)).slice(0, 300)); return M.apply(s, a); }, P = (s, x) => M.byId(s, id(s, x)), topIs = (s, x) => s.lib[s.lib.length - 1] === k(x), next = s => M.apply(s, { t: 'next' }), copy = s => pick(s, a => a.act && a.act.f === 'k'), ab = (s, n, i, x) => M.apply(s, Object.assign({ t: 'ab', p: id(s, n), a: i || 0 }, x));
 
 test('100 cards with 27 Islands', () => { eq(M.DECKS.kefnet.list.length, 99); eq(M.DECKS.kefnet.list.filter(x => x === k('Island')).length, 27); eq(new Set(M.DECKS.kefnet.list).size, 73); });

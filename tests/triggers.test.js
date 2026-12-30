@@ -1,5 +1,5 @@
 // Every way to cast a spell and every way a creature can enter, against every card that watches for it.
-const test = require('node:test'), { M, C, k, table, id, has, inHand, F, cast } = require('./setup.js'), { ok, deepEqual: eq } = require('node:assert').strict;
+const test = require('node:test'), { setCr, crOf, arOf, foe, M, C, k, table, id, has, inHand, F, cast } = require('./setup.js'), { ok, deepEqual: eq } = require('node:assert').strict;
 const KEF = 'God-Eternal Kefnet', PAN = 'Pantlaza, Sun-Favored', I = n => Array(n).fill('Island'), P = (s, n) => s.bf.find(p => p.k === k(n));
 const lift = (s, n) => { const i = s.lib.indexOf(k(n)); if (i < 0) throw Error(n + ' not in library'); s.lib.splice(i, 1); return k(n); };
 /* Answer every question: how(e, choices) picks, or the default does. Counts what was asked. */

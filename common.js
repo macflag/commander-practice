@@ -69,6 +69,11 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
   /* What the opponents' lands can make: Ann white and blue, Bob black and red, Cal black and green. Nobody has a land before your first turn. */
   M.theirColors = function (s) { var m = 0; if (s.rd > 0) s.opp.forEach(function (o, i) { if (!o.out) m |= [3, 12, 20][i]; }); return [m, m ? 1 : 0]; };
 
+  /* A token for an opponent. */
+  M.tokenFor = function (s, i, n, sz) { if (s.opp[i].out) return; if (s.fi) M.F.tok(s, i, M.K[n], 1, { sz: sz }); else M.enterFoe(s, i, M.K[n], { sz: sz }); };
+  /* You gain control of something of theirs. Plain ones become a plain 3/3, as before. */
+  M.steal = function (s, p) { var k = p.k, plain = C[k].tok; M.leaveFoe(s, p, 'taken'); if (plain) M.enter(s, [M.K['Borrowed creature']]); else M.enter(s, [k], { tok: 2 }); };
+
   // ---- cards in more than one deck
   add('Arcane Signet', '{2}', 'Artifact', '', { manaNow: function (s) { return [M.DECKS[s.deck].mask, 1]; }, keep: -0.5, tx: 'Taps for one mana of any of your commander\'s colors.', why: 'An extra mana every turn from now on.' });
   add('Sensei\'s Divining Top', '{1}', 'Artifact', '', {

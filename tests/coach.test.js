@@ -1,6 +1,6 @@
 // The coach: no peeking, sensible verdicts, steady scores. Run: node --test tests/
 const test = require('node:test'), eq = require('node:assert').deepStrictEqual, ok = require('node:assert').ok;
-const { M, C, k, table, id, F } = require('./setup.js'), B = M.BRAIN, X = M.EXPLAIN, P = M.PLAY.fynn, FY = 'Fynn, the Fangbearer', TO = 'Toski, Bearer of Secrets', VO = 'Vorinclex, Monstrous Raider';
+const { setCr, crOf, arOf, foe, M, C, k, table, id, F } = require('./setup.js'), B = M.BRAIN, X = M.EXPLAIN, P = M.PLAY.fynn, FY = 'Fynn, the Fangbearer', TO = 'Toski, Bearer of Secrets', VO = 'Vorinclex, Monstrous Raider';
 const best = (s, e) => { const a = B.analyze(s, e || 1), p = B.path(a.best); return { a, p, text: p.acts.map((x, i) => M.label(p.states[i], x)).join(' > ') }; };
 const play = (s, acts) => { const t = M.clone(s), states = []; acts.forEach((a, i) => { states.push(M.clone(t)); if (i < acts.length - 1) M.apply(t, a); }); return { acts, states }; };
 const cast = (n, x) => Object.assign({ t: 'cast', k: k(n), f: 'h' }, x), land = n => ({ t: 'land', k: k(n) }), END = { t: 'end' };

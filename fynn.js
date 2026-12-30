@@ -7,6 +7,8 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   function mine(s) { return crs(s).map(function (p) { return { tg: p.i }; }); }
   function k(n) { return M.K[n]; }
   function oppsWith(s, f) { var r = []; s.opp.forEach(function (o, i) { if (!o.out && f(o)) r.push(i); }); return r; }
+  function theirs(s) { return M.refs(s, M.isCreature); }
+  function gear(s) { return M.refs(s, M.isAE).map(function (x) { return { tg: x }; }); }
   function equip(m) { return { n: 'equip', m: m, sorc: 1, opts: function (s, p) { return crs(s).filter(function (c) { return c.i !== p.at && c.i !== p.i; }).map(function (c) { return { tg: c.i }; }); }, run: function (s, p, a) { p.at = a.tg; M.fall(s); } }; }
   function dt(n, cost, sub, pt, x) { x = x || {}; x.kw = (x.kw || 0) | K.DT; return add(n, cost, 'Creature — ' + sub, pt, x); }
   function search(s, to, n, ask, ok) { M.search(s, { to: to, left: n, ask: ask, ok: ok }); }
@@ -62,10 +64,10 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
 
   M.PEND.reflex = {
     ask: function (s, e) { var p = M.byId(s, e.i); return C[p.k].n + ' became tapped. With Legolas\'s Quick Reflexes it deals ' + M.power(s, p) + ' damage to one creature. Which one?'; },
-    opts: function (s) { return crs(s).filter(function (q) { return C[q.k].onHurt; }).map(function (q) { return { tg: q.i }; }).concat(oppsWith(s, function (o) { return o.cr.length; }).map(function (i) { return { o: i }; }), [{ v: 'none' }]); },
+    opts: function (s) { return crs(s).filter(function (q) { return C[q.k].onHurt; }).map(function (q) { return { tg: q.i }; }).concat(theirs(s).map(function (x) { return { foe: x }; }), [{ v: 'none' }]); },
     skip: function (s, e) { var p = M.byId(s, e.i); return !p || M.power(s, p) <= 0 || this.opts(s).length < 2; },
-    go: function (s, e, a) { if (a.v) return; var p = M.byId(s, e.i), n = M.power(s, p); if (a.tg !== undefined) M.hit(s, M.byId(s, a.tg), n, M.hasDT(s, p), M.kws(s, p) & 2); else M.hitTheirs(s, a.o, n, M.hasDT(s, p), M.kws(s, p) & 2); },
-    lab: function (s, e, a) { return a.v ? 'Nobody' : a.tg !== undefined ? 'Your ' + C[M.byId(s, a.tg).k].n : M.OPP[a.o] + '\'s creature'; }
+    go: function (s, e, a) { if (a.v) return; var p = M.byId(s, e.i), n = M.power(s, p); if (a.tg !== undefined) M.hit(s, M.byId(s, a.tg), n, M.hasDT(s, p), M.kws(s, p) & 2); else M.hitFoe(s, M.ref(s, a.foe), n, M.hasDT(s, p), M.kws(s, p) & 2); },
+    lab: function (s, e, a) { return a.v ? 'Nobody' : a.tg !== undefined ? 'Your ' + C[M.byId(s, a.tg).k].n : M.OPP[M.ref(s, a.foe).w - 1] + '\'s ' + C[M.ref(s, a.foe).k].sn; }
   };
 
   // ---- tokens
@@ -77,7 +79,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   add('Access Tunnel', '', 'Land', '', { mana: ['C'], keep: 0, tx: 'Makes one colorless mana. It can also get a small creature past blockers, but nobody blocks here.' });
   add('Boseiju, Who Endures', '', 'Legendary Land', '', {
     mana: ['G'], keep: 1.2, tx: 'Makes one green mana. Or discard it to destroy an opponent\'s artifact, enchantment or special land.',
-    hab: { n: 'destroy an opponent\'s artifact', m: '{1}{G}', cf: function (s) { var n = crs(s).filter(function (p) { return C[p.k].leg && (C[p.k].ty & 2); }).length; return M.cost(n ? '{G}' : '{1}{G}'); }, opts: function (s) { return oppsWith(s, function (o) { return o.ar; }).map(function (i) { return { tg: 'o' + i }; }); }, run: function (s, a) { s.opp[+a.tg[1]].ar = 0; } }
+    hab: { n: 'destroy an opponent\'s artifact', m: '{1}{G}', cf: function (s) { var n = crs(s).filter(function (p) { return C[p.k].leg && (C[p.k].ty & 2); }).length; return M.cost(n ? '{G}' : '{1}{G}'); }, opts: function (s) { return M.refs(s, function (p) { return M.isAE(p) || ((C[p.k].ty & 1) && !C[p.k].basic); }).map(function (x) { return { tg: x }; }); }, run: function (s, a) { var p = M.ref(s, a.tg); M.wreck(s, a.tg); if (s.fi && p) M.F.landFor(s, p.w - 1); } }
   });
   add('Command Beacon', '', 'Land', '', { mana: ['C'], keep: 0.2, tx: 'Makes one colorless mana. Or sacrifice it to move Fynn from the command zone to your hand, which skips his extra cost.', ab: [{ n: 'put Fynn in your hand', m: '', tap: 1, sac: 1, ok: function (s) { return s.cz; }, run: function (s) { s.cz = 0; s.hand.push(M.DECKS[s.deck].cmd); } }] });
   add('Inkmoth Nexus', '', 'Land', '', { mana: ['C'], keep: 4, ank: K.FLY | K.INF, anArt: 1, tx: 'Makes one colorless mana. For one mana it becomes a 1/1 flier with infect this turn, so its damage is poison.', why: 'It attacks as a creature, and its damage is poison.', ab: [{ n: 'become a 1/1 with infect', m: '{1}', self: 1, ok: function (s, p) { return !p.an; }, run: function (s, p) { p.an = 1; } }] });
@@ -122,7 +124,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   dt('Thornweald Archer', '{1}{G}', 'Elf Archer', '2/1', { kw: K.REACH, tx: 'Deathtouch and reach.' });
   add('Cankerbloom', '{1}{G}', 'Creature — Phyrexian Fungus', '3/2', {
     sacNow: 1, tx: 'A 3/2. One mana and sacrifice it: proliferate, or destroy an artifact or enchantment.',
-    ab: [{ n: function (s, p, a) { return a.tg ? 'destroy an artifact' : 'proliferate'; }, m: '{1}', sac: 1, pro: 1, opts: function (s) { return [{}].concat(oppsWith(s, function (o) { return o.ar; }).map(function (i) { return { tg: 'o' + i }; })); }, run: function (s, p, a) { if (a.tg) s.opp[+a.tg[1]].ar = 0; else M.proliferate(s); } }]
+    ab: [{ n: function (s, p, a) { return a.tg ? 'destroy an artifact' : 'proliferate'; }, m: '{1}', sac: 1, pro: 1, opts: function (s) { return [{}].concat(gear(s)); }, run: function (s, p, a) { if (a.tg) M.wreck(s, a.tg); else M.proliferate(s); } }]
   });
   add('Pollenbright Druid', '{1}{G}', 'Creature — Elf Druid', '1/1', { tx: 'When it enters: proliferate, or put a +1/+1 counter on a creature.', why: 'It adds poison to everyone who already has some.', etb: function (s) { s.pend.push({ k: 'druid' }); } });
 
@@ -133,7 +135,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   dt('Ichorspit Basilisk', '{2}{G}', 'Phyrexian Basilisk', '1/3', { tox: 1, tx: 'Deathtouch and toxic 1, so a hit is worth three poison with Fynn out.', why: 'Each hit is worth three poison with Fynn out.' });
   add('Viridian Corrupter', '{1}{G}{G}', 'Creature — Phyrexian Elf Shaman', '2/2', {
     kw: K.INF, tx: 'Infect. When it enters, it destroys an artifact.', why: 'Its two damage is two poison, with or without Fynn.',
-    etb: function (s) { var o = oppsWith(s, function (x) { return x.ar; }); if (o.length) { s.opp[o[0]].ar = 0; M.say(s, 'It destroys ' + M.OPP[o[0]] + '\'s artifact.'); } else if (M.PEND.corrupt.opts(s).length) s.pend.push({ k: 'corrupt' }); }
+    etb: function (s) { var o = M.refs(s, function (p) { return C[p.k].ty & 4; }); if (o.length) M.wreck(s, o[0]); else if (M.PEND.corrupt.opts(s).length) s.pend.push({ k: 'corrupt' }); }
   });
   add('Beast Whisperer', '{2}{G}{G}', 'Creature — Elf Druid', '2/3', { tx: 'Draw a card whenever you cast a creature.', why: 'Every creature you cast after it draws a card.', onCastC: function (s) { M.draw(s, 1, 'Beast Whisperer'); } });
   add('Questing Beast', '{2}{G}{G}', 'Legendary Creature — Beast', '4/4', { kw: K.DT | K.HA | K.VI, tx: 'Deathtouch, haste and vigilance: it attacks the turn it arrives.', why: 'It attacks the turn it arrives.' });
@@ -163,14 +165,14 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     tx: 'The creature holding it can tap to deal 1 damage to anything. That isn\'t combat damage, so Fynn doesn\'t count it. Equip 3.',
     ab: [equip('{3}'), {
       n: 'deal 1 damage', m: '', ok: function (s, p) { var c = p.at && M.byId(s, p.at); return c && !c.tp && M.ready(s, c); },
-      opts: function (s) { var o = []; oppsWith(s, function () { return true; }).forEach(function (i) { o.push({ tg: 'o' + i }); }); oppsWith(s, function (x) { return x.cr.length; }).forEach(function (i) { o.push({ tg: 'c' + i }); }); crs(s).forEach(function (p) { if (C[p.k].onHurt) o.push({ tg: p.i }); }); return o; },
-      run: function (s, p, a) { var c = M.byId(s, p.at), w = M.kws(s, c), dead; M.tapIt(s, c); dead = M.hasDT(s, c); if (a.tg[0] === 'c') M.hitTheirs(s, +a.tg[1], 1, dead, w & 2); else if (typeof a.tg === 'string') { var o = s.opp[+a.tg[1]]; if (w & 2) M.poison(s, o, 1); else M.hurt(s, o, 1); } else M.hit(s, M.byId(s, a.tg), 1, dead, w & 2); }
+      opts: function (s) { var o = []; oppsWith(s, function () { return true; }).forEach(function (i) { o.push({ tg: 'o' + i }); }); theirs(s).forEach(function (x) { o.push({ tg: x }); }); crs(s).forEach(function (p) { if (C[p.k].onHurt) o.push({ tg: p.i }); }); return o; },
+      run: function (s, p, a) { var c = M.byId(s, p.at), w = M.kws(s, c), dead; M.tapIt(s, c); dead = M.hasDT(s, c); if (a.tg[0] === 'x') M.hitFoe(s, M.ref(s, a.tg), 1, dead, w & 2); else if (typeof a.tg === 'string') { var o = s.opp[+a.tg[1]]; if (w & 2) M.poison(s, o, 1); else M.hurt(s, o, 1); } else M.hit(s, M.byId(s, a.tg), 1, dead, w & 2); }
     }]
   });
   add('Dolmen Gate', '{2}', 'Artifact', '', { tx: 'Your attackers can\'t be hurt when they attack. Nobody blocks here, so it does nothing in this app.' });
   add('Contagion Engine', '{6}', 'Artifact', '', {
     tx: 'When it enters, one opponent\'s creatures each get a -1/-1 counter. Four mana, tap: proliferate twice.', why: 'It proliferates twice every turn.',
-    etb: function (s) { var b = -1, n = -1, few = M.wants(s) ? -1 : 1; if (few < 0) n = -99; s.opp.forEach(function (o, i) { if (!o.out && few * o.cr.length > n) { n = few * o.cr.length; b = i; } }); if (b >= 0) s.opp[b].cr = M.shrink(s.opp[b].cr, M.on(s, k('Vorinclex, Monstrous Raider')) ? 2 : 1); },
+    etb: function (s) { var b = -1, n = -1, few = M.wants(s) ? -1 : 1; if (few < 0) n = -99; s.opp.forEach(function (o, i) { var z = M.foeCreatures(s, i).length; if (!o.out && few * z > n) { n = few * z; b = i; } }); if (b >= 0) M.shrink(s, b, M.on(s, k('Vorinclex, Monstrous Raider')) ? 2 : 1); },
     ab: [{ n: 'proliferate twice', m: '{4}', tap: 1, pro: 2, run: function (s) { M.proliferate(s, 2); } }]
   });
   add('Bow of Nylea', '{1}{G}{G}', 'Legendary Enchantment Artifact', '', {
@@ -180,7 +182,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   add('Rancor', '{G}', 'Enchantment — Aura', '', { aura: 1, back: 1, gp: 2, gkw: K.TR, opts: mine, tx: '+2/+0 and trample. It comes back to your hand when the creature leaves.', why: 'On a creature with infect, two more power is two more poison.' });
   add('Defense of the Heart', '{3}{G}', 'Enchantment', '', { wantsCr: 1,
     tx: 'At the start of your turn, if an opponent has three creatures, sacrifice it and put any two creatures from your library into play.', why: 'Once someone has three creatures, it brings out your two best.',
-    onUp: function (s, w) { if (s.opp.some(function (o) { return !o.out && o.cr.length >= 3; })) { M.leave(s, w, 'grave'); search(s, 'bf', 2, 'Defense of the Heart: choose up to two creatures to put into play.', 'creature'); } }
+    onUp: function (s, w) { if (s.opp.some(function (o, i) { return !o.out && M.foeCreatures(s, i).length >= 3; })) { M.leave(s, w, 'grave'); search(s, 'bf', 2, 'Defense of the Heart: choose up to two creatures to put into play.', 'creature'); } }
   });
   add('Elven Chorus', '{3}{G}', 'Enchantment', '', { cmana: 1, peek: 1, tx: 'You see the top card of your library and can cast creatures from there. Your creatures can tap for mana.', why: 'More mana, and creatures straight off the top of your library.' });
   add('Guardian Project', '{3}{G}', 'Enchantment', '', { tx: 'Draw a card whenever a creature card of yours enters.', why: 'Every creature after it draws a card.', onEnter: function (s, w, p) { if (C[p.k].tok || s.grave.indexOf(p.k) >= 0 || s.bf.some(function (q) { return q !== p && q.k === p.k; })) return; M.draw(s, 1, 'Guardian Project'); } });
@@ -190,23 +192,23 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   add('Arachnogenesis', '{2}{G}', 'Instant', '', { tx: 'Makes a spider for each creature attacking you and stops the other damage. Nobody attacks here, so it does nothing in this app.', run: function () { } });
   add('Beast Within', '{2}{G}', 'Instant', '', {
     tx: 'Destroys any one thing. Whoever owned it gets a 3/3 Beast.',
-    opts: function (s) { return oppsWith(s, function (o) { return o.ar || o.cr.length; }).map(function (i) { return { tg: 'o' + i }; }).concat(s.bf.map(function (p) { return { tg: p.i }; })); },
-    run: function (s, a, p) { if (p) { M.destroy(s, p); M.enter(s, [k('Beast')]); } else { var o = s.opp[+a.tg[1]]; if (o.cr.length) o.cr.shift(); else o.ar = 0; o.cr.push(3); } }
+    opts: function (s) { return M.refs(s, function (p) { return !(C[p.k].ty & 1); }).map(function (x) { return { tg: x }; }).concat(s.bf.map(function (p) { return { tg: p.i }; })); },
+    run: function (s, a, p) { if (p) { M.destroy(s, p); M.enter(s, [k('Beast')]); } else { var q = M.ref(s, a.tg); if (!q) return; M.wreck(s, a.tg); M.tokenFor(s, q.w - 1, 'Beast'); } }
   });
   add('Harmonize', '{2}{G}{G}', 'Sorcery', '', { tx: 'Draw three cards.', why: 'Three cards for one.', run: function (s) { M.draw(s, 3, 'Harmonize'); } });
   add('Heroic Intervention', '{1}{G}', 'Instant', '', { saves: 2, tx: 'This turn your things can\'t be destroyed, and opponents can\'t target them.', why: 'It saves your whole board.', run: function (s) { s.bf.forEach(function (p) { p.kw |= K.HEX | K.IND; }); } });
   add('Infectious Bite', '{1}{G}', 'Instant', '', {
     tx: 'Your creature deals its power to an opponent\'s creature. Each opponent gets one poison.', why: 'One poison on every opponent, so proliferate reaches all three.',
-    opts: function (s) { var o = oppsWith(s, function (x) { return x.cr.length; }), r = []; crs(s).forEach(function (p) { o.forEach(function (i) { r.push({ tg: p.i, o: i }); }); }); return r; },
-    run: function (s, a, p) { if (p) M.hitTheirs(s, a.o, M.power(s, p), M.hasDT(s, p), M.kws(s, p) & 2); s.opp.forEach(function (o) { M.poison(s, o, 1); }); M.say(s, 'Each opponent gets one poison.'); }
+    opts: function (s) { var o = theirs(s), r = []; crs(s).forEach(function (p) { o.forEach(function (x) { r.push({ tg: p.i, foe: x }); }); }); return r; },
+    run: function (s, a, p) { if (p) M.hitFoe(s, M.ref(s, a.foe), M.power(s, p), M.hasDT(s, p), M.kws(s, p) & 2); s.opp.forEach(function (o) { M.poison(s, o, 1); }); M.say(s, 'Each opponent gets one poison.'); }
   });
   add('Legolas\'s Quick Reflexes', '{G}', 'Instant', '', { saves: 1, opts: mine, tx: 'Untaps one of your creatures, and opponents can\'t target it this turn. When it taps this turn, it deals damage equal to its power to a creature. Your Hornet Nest is a good one.', why: 'It saves one creature.', run: function (s, a, p) { p.tp = 0; p.kw |= K.HEX | K.REACH; p.qr = 1; } });
   add('Nature\'s Lore', '{1}{G}', 'Sorcery', '', { tx: 'Puts a land with the type Forest from your library into play, untapped.', why: 'You\'re a land ahead from now on.', run: function (s) { M.search(s, { to: 'bf', left: 1, ok: 'forest', auto: 1, ask: 'Nature\'s Lore: which Forest goes into play?' }); } });
   add('Obscuring Haze', '{2}{G}', 'Instant', '', { free: M.hasCmd, tx: 'Stops all damage from opponents\' creatures this turn. Free with Fynn out. Nobody attacks here, so it does nothing in this app.', run: function () { } });
   add('Smell Fear', '{1}{G}', 'Sorcery', '', {
     tx: 'Proliferate, then one of your creatures may fight an opponent\'s creature.', why: 'It adds poison to everyone who already has some.',
-    opts: function (s) { var o = oppsWith(s, function (x) { return x.cr.length; }), r = []; crs(s).forEach(function (p) { r.push({ tg: p.i }); o.forEach(function (i) { r.push({ tg: p.i, o: i }); }); }); return r; },
-    run: function (s, a, p) { M.proliferate(s); if (a.o !== undefined && p) M.fight(s, p, a.o); }
+    opts: function (s) { var o = theirs(s), r = []; crs(s).forEach(function (p) { r.push({ tg: p.i }); o.forEach(function (x) { r.push({ tg: p.i, foe: x }); }); }); return r; },
+    run: function (s, a, p) { M.proliferate(s); if (a.foe !== undefined && p) M.fight(s, p, a.foe); }
   });
   add('Snakeskin Veil', '{G}', 'Instant', '', { saves: 1, opts: mine, tx: 'A +1/+1 counter on one of your creatures, and opponents can\'t target it this turn.', why: 'It saves one creature.', run: function (s, a, p) { M.addC(s, p, 1); p.kw |= K.HEX; } });
   add('Tamiyo\'s Safekeeping', '{G}', 'Instant', '', { saves: 1, opts: function (s) { return s.bf.map(function (p) { return { tg: p.i }; }); }, tx: 'One of your cards can\'t be destroyed or targeted this turn. You gain 2 life.', why: 'It saves one creature, even from a board clear.', run: function (s, a, p) { p.kw |= K.HEX | K.IND; M.gain(s, 2); } });
