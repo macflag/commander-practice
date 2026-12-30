@@ -66,3 +66,15 @@ test('Wrath: Heroic Intervention saves all, Safekeeping one, Toski lives, Veil d
 });
 test('Boots and Saryth keep removal off', () => { let s = table({ bf: [FY, ['Swiftfoot Boots', { at: 1 }]] }); ok(M.hexed(s, s.bf[0])); s = table({ bf: [FY, SA] }); ok(M.hexed(s, s.bf[0])); s.bf[0].tp = 1; ok(!M.hexed(s, s.bf[0])); });
 test('new hands: first is free, then one fewer each time', () => { const s = M.newGame('fynn', 3, {}); M.apply(s, { t: 'mull' }); const a = M.clone(s); M.apply(a, { t: 'keep' }); eq([a.turn, a.hand.length], [1, 8]); M.apply(s, { t: 'mull' }); M.apply(s, { t: 'keep' }); eq(s.pend[0].k, 'bottom'); M.apply(s, M.legal(s)[0]); eq([s.turn, s.hand.length, s.kb], [1, 7, 1]); });
+const S = n => M.SPELLS.findIndex(x => x.n === n), spot = (n, o, tgt) => { const s = table(Object.assign({ ph: 'ot', trouble: 1 }, o)); s.pend.push({ k: 'respond', ev: M.SPELLS[S(n)].all ? 'wrath' : 'spot', sp: S(n), who: M.SPELLS[S(n)].who, tg: tgt && id(s, tgt) }); ok(M.ask(s).includes(n)); return M.apply(s, { t: 'ch', v: 'pass' }); };
+test('each removal spell does what its card says', () => {
+  let s = spot('Path to Exile', { bf: [FY, 'Forest'] }, FY); eq([has(s, FY), s.cz, s.bf.filter(p => p.k === k('Forest')).map(p => p.tp), s.life], [false, 1, [0, 1], 40]);
+  s = spot('Assassin\'s Trophy', { bf: ['Moss Viper', 'Evolution Sage'], poison: [1, 0, 0] }, 'Moss Viper'); eq([s.grave.includes(k('Moss Viper')), s.bf.find(p => p.k === k('Forest')).tp, poison(s)[0]], [true, 0, 2]);
+  s = spot('Beast Within', { bf: [FY] }, FY); eq([has(s, FY), has(s, 'Beast')], [false, true]); s = spot('Infernal Grasp', { bf: ['Moss Viper'] }, 'Moss Viper'); eq([has(s, 'Moss Viper'), s.opp[1].l], [false, 38]);
+  s = spot('Terminate', { bf: [TO] }, TO); ok(has(s, TO)); s = spot('Swords to Plowshares', { bf: [TO] }, TO); ok(!has(s, TO) && s.exile.includes(k(TO))); s = spot('Damnation', { bf: [FY, TO] }); ok(!has(s, FY) && has(s, TO));
+  s = table({ ph: 'ot', trouble: 1, bf: [FY], top: [TO], known: 1 }); s.pend.push({ k: 'respond', ev: 'spot', sp: S('Path to Exile'), who: 0, tg: id(s, FY) }); M.apply(s, { t: 'ch', v: 'pass' }); eq([s.kt, s.lib[s.lib.length - 1]], [1, k(TO)]);
+});
+test('no opponent uses the same spell twice, and players who are out cast nothing', () => {
+  let casts = 0; const who = [0, 0, 0], seen = {}; for (let g = 0; g < 900; g++) { const s = M.newGame('fynn', g * 131 + 9, { trouble: 1 }), used = []; M.apply(s, { t: 'keep' }); let last = null; while (!s.over && s.turn < 16) { const e = s.pend[0]; if (e && e.k === 'respond' && e !== last && !used.includes(e.sp + ':' + s.turn)) { ok(!used.some(u => +u.split(':')[0] === e.sp), M.SPELLS[e.sp].n + ' twice in game ' + g); ok(!s.opp[e.who].out); eq(M.SPELLS[e.sp].who, e.who); used.push(e.sp + ':' + s.turn); who[e.who]++; seen[e.sp] = 1; casts++; } last = e; M.apply(s, M.PLAY.fynn.step(s)); } }
+  ok(casts > 500, casts); eq(Object.keys(seen).length, 8); who.forEach(n => ok(n > casts * .15, who.join()));
+});

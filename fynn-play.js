@@ -156,12 +156,12 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   }
   function respond(s, x, e, o) {
     var pass = o[0], best = pass, bv = 0.8;
-    if (e.ev === 'swords') { var aim = M.byId(s, e.tg); if (!aim || M.hexed(s, aim)) return pass; } // already safe or gone
+    if (e.ev !== 'wrath') { var aim = M.byId(s, e.tg); if (!aim || M.hexed(s, aim)) return pass; } // already safe or gone
     else if (M.myCreatures(s).every(function (p) { return M.kws(s, p) & KW.IND; })) return pass;
     o.forEach(function (q) {
       if (!q.act) return; var a = q.act, v = 0, d = a.t === 'cast' ? C[a.k] : null;
       if (d) {
-        if (e.ev === 'swords') { if (d.saves === 2 || a.tg === e.tg) { v = worth(s, M.byId(s, e.tg).k, x) - d.c.tot * 0.6; } }
+        if (e.ev !== 'wrath') { if (d.saves === 2 || a.tg === e.tg) { v = worth(s, M.byId(s, e.tg).k, x) - d.c.tot * 0.6; } }
         else if (d.saves === 2) v = 3 * x.cr; else if (d.n === 'Tamiyo\'s Safekeeping') { var p = M.byId(s, a.tg); if (p && M.isCreature(p) && !(M.kws(s, p) & KW.IND)) v = worth(s, p.k, x); }
       } else v = x.pz * x.v;
       if (v > bv) { bv = v; best = q; }

@@ -1,0 +1,68 @@
+// Keeps every rated hand and turn on this device, and turns them into habits and a text to copy.
+// Uses the browser's database, not localStorage: other apps share this web address and its small localStorage.
+'use strict';
+var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG || {};
+(function (M) {
+  var R = M.RESULTS = { list: [], ready: false }, db = null;
+
+  // ---- the kinds of mistake (explain.js names the kind; the first reason given is the one that counts)
+  R.KINDS = {
+    win: 'Missed a win', knock: 'Missed knocking someone out', land: 'Didn\'t play a land', landpick: 'Played the wrong land', attack: 'Left attackers at home', home: 'Attacked with a creature you needed for mana',
+    hold: 'Didn\'t keep mana for protection', save: 'Answered trouble badly', cast: 'Cast the wrong card, or missed one', wait: 'Cast something that could wait', ability: 'Didn\'t use an ability', aim: 'Aimed a card at the wrong thing',
+    use: 'Used a card the wrong way', order: 'Right cards, wrong order', who: 'Attacked the wrong player', find: 'Searched for the wrong card', other: 'Small differences'
+  };
+
+  // ---- the database
+  function req(r) { return new Promise(function (ok, no) { r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
+  R.open = function () {
+    if (typeof indexedDB === 'undefined') { R.ready = true; return Promise.resolve(R.list); }
+    var o = indexedDB.open('commander-practice', 1); o.onupgradeneeded = function () { o.result.createObjectStore('results', { keyPath: 'n', autoIncrement: true }); };
+    return req(o).then(function (d) { db = d; return req(db.transaction('results').objectStore('results').getAll()); }).then(function (l) { var early = R.list; R.list = l; R.ready = true; early.forEach(R.add); return R.list; }, function () { R.ready = true; R.failed = true; return R.list; });
+  };
+  R.add = function (r) { r.at = r.at || Date.now(); R.list.push(r); if (!db) return Promise.resolve(r); var t = db.transaction('results', 'readwrite'); return req(t.objectStore('results').add(r)).then(function (n) { r.n = n; return r; }, function () { R.failed = true; return r; }); };
+  R.update = function (rs) { if (!db) return Promise.resolve(); var s = db.transaction('results', 'readwrite').objectStore('results'); return Promise.all(rs.filter(function (r) { return r.n; }).map(function (r) { return req(s.put(r)); })); };
+
+  // ---- habits
+  function avg(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : 0; }
+  R.games = function (list) {
+    var by = {}, o = []; list.forEach(function (r) { if (r.kind === 'quick' || !r.game) return; var g = by[r.game]; if (!g) { g = by[r.game] = { game: r.game, deck: r.deck, at: r.at, tr: r.tr, turns: [], hands: [], won: null, lost: false, avg: null }; o.push(g); } if (r.kind === 'turn') g.turns.push(r); else if (r.kind === 'hand') g.hands.push(r); else if (r.kind === 'end') { g.end = r; if (r.won > 0) g.won = r.won; else g.lost = true; } });
+    o.forEach(function (g) { var f = g.turns.filter(function (t) { return !t.redo; }); g.avg = f.length ? Math.round(avg(f.map(function (t) { return t.score; }))) : g.end && g.end.avg !== undefined ? g.end.avg : null; }); return o.sort(function (a, b) { return a.at - b.at; });
+  };
+  R.summary = function (list) {
+    var turns = list.filter(function (r) { return r.kind === 'turn' && !r.redo; }), hands = list.filter(function (r) { return r.kind === 'hand' || r.kind === 'quick'; }), games = R.games(list), costs = {}, cards = {}, by = {}, lands = {};
+    turns.forEach(function (t) {
+      var b = by[t.turn] = by[t.turn] || { turn: t.turn, n: 0, sum: 0 }; b.n++; b.sum += t.score;
+      (t.parts || []).forEach(function (p) { if (!(p.loss > 0)) return; var k = (p.kinds || [])[0] || 'other', c = costs[k] = costs[k] || { kind: k, label: R.KINDS[k] || k, n: 0, loss: 0 }; c.n++; c.loss += p.loss; if (!c.last || t.at >= c.last.at) c.last = { at: t.at, turn: t.turn, why: (p.why || [])[0] }; (p.missed || []).forEach(function (n) { cards[n] = (cards[n] || 0) + 1; }); });
+    });
+    hands.forEach(function (h) { var l = lands[h.lands] = lands[h.lands] || { lands: h.lands, n: 0, right: 0 }; l.n++; if (!(h.loss > 0)) l.right++; });
+    var half = Math.floor(turns.length / 2);
+    return {
+      turns: turns.length, average: Math.round(avg(turns.map(function (t) { return t.score; }))), games: games, finished: games.filter(function (g) { return g.won; }),
+      earlier: half >= 10 ? Math.round(avg(turns.slice(0, half).map(function (t) { return t.score; }))) : null, later: half >= 10 ? Math.round(avg(turns.slice(half).map(function (t) { return t.score; }))) : null,
+      best: turns.filter(function (t) { return !(t.loss > 0); }).length, detailed: turns.filter(function (t) { return t.parts; }).length,
+      costs: Object.keys(costs).map(function (k) { return costs[k]; }).sort(function (a, b) { return b.loss - a.loss; }),
+      cards: Object.keys(cards).map(function (n) { return { name: n, n: cards[n] }; }).sort(function (a, b) { return b.n - a.n || (a.name < b.name ? -1 : 1); }),
+      byTurn: Object.keys(by).map(function (k) { return { turn: by[k].turn, n: by[k].n, avg: Math.round(by[k].sum / by[k].n) }; }).sort(function (a, b) { return a.turn - b.turn; }),
+      hands: { n: hands.length, right: hands.filter(function (h) { return !(h.loss > 0); }).length, keptWeak: hands.filter(function (h) { return h.loss > 0 && h.kept; }).length, sentGood: hands.filter(function (h) { return h.loss > 0 && !h.kept; }).length, byLands: Object.keys(lands).map(function (k) { return lands[k]; }).sort(function (a, b) { return a.lands - b.lands; }) }
+    };
+  };
+
+  // ---- the text to copy
+  function day(t) { return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function handLine(h) { return '  Hand: ' + h.hand + '\n  ' + (h.kept ? 'Kept' : 'Sent back') + '. ' + h.score + (h.loss > 0 ? '. The coach would ' + (h.keep ? 'keep it' : 'take a new hand') + ' (cost ' + h.loss.toFixed(2) + ' of a turn)' : h.close ? '. Close call' : '') + '. ' + (h.why || []).join(' '); }
+  function turnLine(t) {
+    var o = 'Turn ' + t.turn + (t.redo ? ', try ' + (t.redo + 1) : '') + ': ' + t.score; if (!t.parts) return o + ' (no details kept)';
+    if (!(t.loss > 0)) return o + '. ' + t.parts.map(function (p) { return p.you.join(' > '); }).join(' > ');
+    o += ' (cost ' + t.loss.toFixed(2) + ' of a turn)\n  Hand: ' + t.hand + '\n  Table: ' + (t.table || 'nothing') + '\n  Poison: ' + t.poison + ', life ' + t.life;
+    t.parts.forEach(function (p) { if (p.ev) o += '\n  ' + p.ev; o += '\n  Did: ' + p.you.join(' > '); if (p.loss > 0) o += '\n  Best: ' + p.best.join(' > ') + (p.more ? ' > then decide' : '') + '\n  Why: ' + p.why.join(' ') + ' [' + (p.kinds || []).join(', ') + ', ' + p.loss.toFixed(2) + ']'; }); return o;
+  }
+  R.lines = function (r) { return r.kind === 'turn' ? turnLine(r) : r.kind === 'end' ? (r.won > 0 ? 'Won on turn ' + r.won : 'Lost') + (r.avg !== undefined ? ', average ' + r.avg : '') : 'Opening hand\n' + handLine(r); };
+  R.text = function (list) {
+    var s = R.summary(list), o = ['Commander Practice results, copied ' + day(Date.now()), s.turns + ' rated turns, average ' + s.average + ', ' + s.best + ' best plays. Opening hands: ' + s.hands.right + ' of ' + s.hands.n + ' right.'];
+    if (s.costs.length) o.push('What cost the most: ' + s.costs.slice(0, 6).map(function (c) { return c.label + ' (' + c.n + ' times, ' + c.loss.toFixed(1) + ' turns)'; }).join('; ') + '.');
+    s.games.forEach(function (g) { o.push('\n== ' + (g.deck || 'fynn') + ', ' + day(g.at) + (g.tr ? ', trouble on' : '') + ' =='); g.hands.concat(g.turns).sort(function (a, b) { return a.at - b.at; }).forEach(function (r) { o.push(R.lines(r)); }); o.push(g.end ? R.lines(g.end) : 'Not finished'); });
+    var q = list.filter(function (r) { return r.kind === 'quick'; }); if (q.length) { o.push('\n== Ten-hands practice =='); q.forEach(function (h) { o.push(handLine(h)); }); }
+    return o.join('\n');
+  };
+})(MTG);
+if (typeof module !== 'undefined') module.exports = MTG;

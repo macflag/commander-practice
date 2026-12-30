@@ -15,8 +15,9 @@ the turn the table is knocked out: 60% the last player, 40% the average, plus a 
 the unseen cards again, with the same shuffles for every line, so it never uses a card the player couldn't know and the
 comparison is fair.
 
-**Opponents.** Three who do nothing. They build a plain board on a fixed schedule so that cards have targets. "Trouble" adds
-removal (22% a round) or a board clear (10% a round) from round three on. Opening hands are always rated with trouble
+**Opponents.** Three who do nothing. They build a plain board on a fixed schedule so that cards have targets. "Trouble"
+adds removal (22% a round with everyone in) or a board clear (10%) from round three on. Each player has their own real
+spells (`SPELLS` in `engine.js`), each used once a game, and a player who is out casts nothing. Opening hands are always rated with trouble
 possible: with nobody interfering, almost any hand of cheap creatures looks fine.
 
 **Simplifications, on purpose**

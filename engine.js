@@ -61,7 +61,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     var D = M.DECKS[deckId], s = {
       deck: deckId, rs: seed | 0, turn: 0, ph: 'mull', life: 40, hand: [], lib: D.list.slice(), kt: 0, kb: 0, grave: [], exile: [],
       cz: 1, tax: 0, bf: [], opp: [], pool: [0, 0, 0, 0, 0, 0], ld: 0, nid: 1, pend: [], atk: null, went: 0, rev: 0, dr: [], saw: 0, mul: 0,
-      tr: opt && opt.trouble ? 1 : 0, over: 0, log: null
+      tr: opt && opt.trouble ? 1 : 0, sp: 0, over: 0, log: null
     };
     for (var i = 0; i < 3; i++) s.opp.push({ l: 40, p: 0, cd: 0, out: 0, cr: [], ar: 0 });
     shuffle(s); deal(s);
@@ -77,7 +77,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       deck: s.deck, rs: s.rs, turn: s.turn, ph: s.ph, life: s.life, hand: s.hand.slice(), lib: s.lib.slice(), kt: s.kt, kb: s.kb,
       grave: s.grave.slice(), exile: s.exile.slice(), cz: s.cz, tax: s.tax, bf: bf, opp: opp, pool: s.pool.slice(), ld: s.ld, nid: s.nid,
       pend: s.pend.length ? JSON.parse(JSON.stringify(s.pend)) : [], atk: s.atk ? s.atk.map(function (a) { return a.slice(); }) : null,
-      went: s.went, rev: s.rev, dr: s.dr.slice(), saw: s.saw, mul: s.mul, tr: s.tr, over: s.over, log: null
+      went: s.went, rev: s.rev, dr: s.dr.slice(), saw: s.saw, mul: s.mul, tr: s.tr, sp: s.sp | 0, over: s.over, log: null
     };
   };
   function say(s, t) { if (s.log) s.log.push(t); }
@@ -296,17 +296,35 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     for (var i = 0; i < 3; i++) { var o = s.opp[i]; if (o.out) continue; if (CR[i].indexOf(s.turn) >= 0) o.cr.push(2); if (AR[i] === s.turn) o.ar = 1; }
     if (!s.tr || s.turn < 3) return;
     s.saw++; // whether something happens is news to the player
-    var r = rnd(s), who = 0; while (s.opp[who].out && who < 2) who++;
-    if (r < 0.22) {
+    // every player still in adds to the danger, and each spell can be used once a game: only one copy is allowed in a deck
+    var r = rnd(s), n = alive(s), one = 0.0735 * n, all = 0.05 * s.opp.filter(function (o, q) { return !o.out && SPELLS.some(function (x) { return x.all && x.who === q; }); }).length;
+    var left = function (f) { return SPELLS.map(function (x, q) { return q; }).filter(function (q) { var x = SPELLS[q]; return !(s.sp & (1 << q)) && !s.opp[x.who].out && f(x); }); }, pick;
+    if (r < one) {
       var t = null, best = -1; myCreatures(s).forEach(function (p) {
         if (hexed(s, p) || p.an || C[p.k].ward) return; var v = p.k === M.DECKS[s.deck].cmd ? 99 : C[p.k].c.tot + power(s, p) / 10; if (v > best) { best = v; t = p; }
       });
-      if (t) { s.pend.push({ k: 'respond', ev: 'swords', tg: t.i, who: who }); say(s, M.OPP[who] + ' casts Swords to Plowshares on ' + C[t.k].n + '.'); }
-    } else if (r < 0.32 && myCreatures(s).length >= 2) { s.pend.push({ k: 'respond', ev: 'wrath', who: who }); say(s, M.OPP[who] + ' casts Wrath of God.'); }
+      if (!t) return; pick = left(function (x) { return !x.all && (x.exile || !(kws(s, t) & 32)); }); if (!pick.length) return; pick = pick[Math.floor(rnd(s) * pick.length)];
+      s.sp |= 1 << pick; s.pend.push({ k: 'respond', ev: 'spot', sp: pick, tg: t.i, who: SPELLS[pick].who }); say(s, M.OPP[SPELLS[pick].who] + ' casts ' + SPELLS[pick].n + ' on ' + C[t.k].n + '.');
+    } else if (r < one + all && myCreatures(s).length >= 2) {
+      pick = left(function (x) { return x.all; }); if (!pick.length) return; pick = pick[Math.floor(rnd(s) * pick.length)];
+      s.sp |= 1 << pick; s.pend.push({ k: 'respond', ev: 'wrath', sp: pick, who: SPELLS[pick].who }); say(s, M.OPP[SPELLS[pick].who] + ' casts ' + SPELLS[pick].n + '.');
+    }
   }
+  /* What the opponents have. Ann is white and blue, Bob black and red, Cal black and green. */
+  var SPELLS = M.SPELLS = [
+    { n: 'Swords to Plowshares', who: 0, exile: 1, then: 'life', t: 'It would be exiled, and you\'d gain life equal to its power.' }, { n: 'Path to Exile', who: 0, exile: 1, then: 'land', t: 'It would be exiled, and you\'d get a basic land from your library, tapped.' },
+    { n: 'Infernal Grasp', who: 1, then: 'grasp', t: 'It would be destroyed.' }, { n: 'Terminate', who: 1, t: 'It would be destroyed.' },
+    { n: 'Beast Within', who: 2, then: 'beast', t: 'It would be destroyed, and you\'d get a 3/3 Beast.' }, { n: 'Assassin\'s Trophy', who: 2, then: 'ready', t: 'It would be destroyed, and you\'d get a basic land from your library.' },
+    { n: 'Wrath of God', who: 0, all: 1, t: 'Every creature would be destroyed.' }, { n: 'Damnation', who: 1, all: 1, t: 'Every creature would be destroyed.' }];
+  function spellOf(e) { return SPELLS[e.sp !== undefined ? e.sp : e.ev === 'wrath' ? 6 : 0]; }
   function troubleHits(s, e) {
-    if (e.ev === 'swords') { var p = byId(s, e.tg); if (p && !hexed(s, p)) { say(s, C[p.k].n + ' is exiled.'); life(s, power(s, p)); leave(s, p, 'exile'); } else say(s, 'Swords to Plowshares does nothing.'); }
-    else { s.opp.forEach(function (o) { o.cr = []; }); myCreatures(s).forEach(function (q) { if (s.bf.indexOf(q) >= 0) destroy(s, q); }); }
+    var x = spellOf(e); if (e.ev === 'wrath') { s.opp.forEach(function (o) { o.cr = []; }); myCreatures(s).forEach(function (q) { if (s.bf.indexOf(q) >= 0) destroy(s, q); }); return; }
+    var p = byId(s, e.tg); if (!p || hexed(s, p)) { say(s, x.n + ' does nothing.'); return; }
+    if (x.exile) { say(s, C[p.k].n + ' is exiled.'); if (x.then === 'life') life(s, power(s, p)); leave(s, p, 'exile'); } else destroy(s, p);
+    if (x.then === 'grasp') hurt(s, s.opp[e.who], 2);
+    if (x.then === 'beast') { say(s, 'You get a 3/3 Beast.'); enter(s, [M.K.Beast]); }
+    // the land is optional: not worth shuffling away a card you put on top
+    if ((x.then === 'land' || x.then === 'ready') && !s.kt && s.lib.indexOf(M.K.Forest) >= 0) { tutorDone(s, M.K.Forest); shuffle(s); say(s, 'You get a Forest.'); enter(s, [M.K.Forest], { tp: x.then === 'land' }); }
   }
   M.troubleHits = troubleHits;
   /* Moves on by itself until the player has something to decide. */
@@ -382,7 +400,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     discard: { ask: function () { return 'You have more than seven cards. Choose one to discard.'; }, opts: function (s) { return uniq(s.hand).map(function (k) { return { k: k }; }); }, go: function (s, e, a) { s.hand.splice(s.hand.indexOf(a.k), 1); s.grave.push(a.k); say(s, 'You discard ' + C[a.k].n + '.'); } },
     bottom: { ask: function (s, e) { return 'Choose ' + (e.n > 1 ? e.n + ' cards' : 'a card') + ' to put on the bottom.'; }, opts: function (s) { return uniq(s.hand).map(function (k) { return { k: k }; }); }, go: function (s, e, a) { s.hand.splice(s.hand.indexOf(a.k), 1); s.lib.unshift(a.k); s.kb++; if (e.n > 1) s.pend.unshift({ k: 'bottom', n: e.n - 1 }); else startTurn(s); } },
     respond: {
-      ask: function (s, e) { return M.OPP[e.who] + ' casts ' + (e.ev === 'swords' ? 'Swords to Plowshares on ' + (byId(s, e.tg) ? C[byId(s, e.tg).k].n : 'a creature') + '. It would be exiled.' : 'Wrath of God. Every creature would be destroyed.'); },
+      ask: function (s, e) { var x = spellOf(e), p = byId(s, e.tg); return M.OPP[e.who] + ' casts ' + x.n + (e.ev === 'wrath' ? '' : ' on ' + (p ? C[p.k].n : 'a creature')) + '. ' + x.t; },
       opts: function (s, e) {
         var out = [{ v: 'pass' }], all = [];
         uniq(s.hand).forEach(function (k) { if (C[k].saves) castable(s, k, 'h', all, true); });

@@ -1,7 +1,7 @@
 // The screens. All rules are in engine.js; all ratings come from worker.js.
 'use strict';
 (function () {
-  var M = MTG, C = M.CARDS, X = M.EXPLAIN, $ = function (id) { return document.getElementById(id); };
+  var M = MTG, C = M.CARDS, X = M.EXPLAIN, R = M.RESULTS, $ = function (id) { return document.getElementById(id); };
   var PIC = 'https://cards.scryfall.io/normal/front/';
   var DECKS = [
     { id: 'fynn', n: 'Fynn', t: 'Mono-green poison. Learn this one first.', pic: 'Fynn, the Fangbearer' },
@@ -54,11 +54,29 @@
   }
   function plain(s) { var c = M.clone(s); return c; }
 
+  // ---- keeping results
+  function gid() { return Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
+  function names(ks) { return ks.length ? M.group(ks.map(function (k) { return C[k].n; })) : 'nothing'; }
+  function landsIn(ks) { return ks.filter(function (k) { return C[k].ty & 1; }).length; }
+  /* Once every part of a turn is rated, keep it. Each try is kept; only the first counts. */
+  function logTurn() {
+    if (!G || !G.fin || !G.segs.length || G.segs.some(function (g) { return !g.res; })) return; var id = G.start.turn + '.' + G.tries; if (G.kept === id) return; G.kept = id; save();
+    var s = G.start, l = total(); R.add({ kind: 'turn', game: G.gid, deck: s.deck, tr: s.tr, turn: s.turn, redo: G.tries, score: X.score(l), loss: +l.toFixed(3), hand: names(s.hand), table: s.bf.length ? names(s.bf.map(function (p) { return p.k; })) : '', life: s.life, poison: s.opp.map(function (o, i) { return M.OPP[i] + ' ' + (o.out ? 'out' : o.p); }).join(', '),
+      parts: G.segs.map(function (g) { var r = g.res; return { you: r.you, best: r.loss > 0 ? r.best : [], why: r.why, kinds: r.kinds || [], missed: r.missed || [], loss: +r.loss.toFixed(3), more: r.more, ev: r.ev || '', err: r.err ? 1 : 0 }; }) });
+  }
+  function logHand(kind, s, kept, r) { R.add({ kind: kind, game: kind === 'hand' ? G.gid : '', deck: s.deck, tr: s.tr, hand: names(s.hand.slice().sort(byCost)), lands: landsIn(s.hand), mul: s.mul, kept: kept, keep: r.keep, close: r.close, score: r.score, loss: +r.loss.toFixed(3), inTen: r.inTen, why: r.why }); }
+  /* Results from before this version: only the scores were kept. */
+  function moveOld() {
+    if (load('cp-moved', 0)) return; store('cp-moved', 1); var old = load('cp-log', []);
+    if (G && !G.gid) G.gid = gid(); if (G) { G.hist.forEach(function (h, i) { R.add({ kind: 'turn', game: G.gid, deck: G.s.deck, tr: G.s.tr, turn: h.t, redo: 0, score: h.s, loss: h.l, at: Date.now() - 1000 * (G.hist.length - i) }); }); save(); }
+    old.slice().reverse().forEach(function (g, i) { var cur = G && G.logged && i === old.length - 1; R.add({ kind: 'end', game: cur ? G.gid : 'old' + g.d, deck: g.deck, tr: g.tr, won: g.t, avg: g.a, at: g.d }); });
+  }
+
   // ---- playing
-  function newGame() { G = { v: 1, s: M.newGame(set.deck || 'fynn', (Math.random() * 2147483647) | 0, { trouble: set.tr }), segs: [], hist: [], hands: [], undo: [], news: [], log: [], tries: 0 }; view = 'hand'; sheet = null; save(); draw(); }
+  function newGame() { G = { v: 1, s: M.newGame(set.deck || 'fynn', (Math.random() * 2147483647) | 0, { trouble: set.tr }), segs: [], hist: [], hands: [], undo: [], news: [], log: [], tries: 0, gid: gid() }; view = 'hand'; sheet = null; save(); draw(); }
   function seg() { return G.segs[G.segs.length - 1]; }
   function openSeg() { var g = { id: ++nid, start: plain(G.s), acts: [], states: [], shut: 0, res: null, before: G.news.slice(-3) }; G.segs.push(g); ask({ cmd: 'look', id: g.id, start: g.start }); }
-  function shut(g) { g.shut = 1; ask({ cmd: 'rate', id: g.id, start: g.start, you: { acts: g.acts, states: g.states } }, function (r, err) { g.res = r || { loss: 0, you: [], best: [], why: [], err: err || 1 }; save(); if (view === 'review') draw(); }); }
+  function shut(g) { g.shut = 1; ask({ cmd: 'rate', id: g.id, start: g.start, you: { acts: g.acts, states: g.states } }, function (r, err) { g.res = r || { loss: 0, you: [], best: [], why: [], err: err || 1 }; save(); logTurn(); if (view === 'review') draw(); }); }
   function rec(s, a) { s.log = []; M.apply(s, a); var l = s.log; s.log = null; G.log = G.log.concat(l); G.news = l; }
   /* Cards the player has saved for other people's turns. Their mana is set aside, not locked. */
   function held() { return (G.hold || []).filter(function (k) { return G.s.hand.indexOf(k) >= 0; }); }
@@ -72,7 +90,7 @@
   function bringUp() { var s = G.s; if (s.ph !== 'ot' || s.pend.length) return; var L = M.legal(s), k = held().filter(function (c) { return !C[c].saves && L.some(function (a) { return a.t === 'cast' && a.k === c; }); })[0]; if (k !== undefined) { G.hold = held().filter(function (c) { return c !== k; }); sheet = { t: 'card', k: k, from: 'h', now: 1 }; } }
   /* On other people's turns, stop only if there is something worth stopping for. */
   function windowOpen(s) { var h = held(); return s.ph === 'ot' && !s.pend.length && M.legal(s).some(function (a) { return a.t !== 'next' && (M.PLAY[s.deck].worthTrying(s, a) || (a.t === 'cast' && !C[a.k].saves && h.indexOf(a.k) >= 0)); }); }
-  function turnBegins() { G.start = plain(G.s); G.segs = []; G.undo = []; G.tries = 0; G.hold = []; openSeg(); view = 'play'; }
+  function turnBegins() { G.fin = 0; G.start = plain(G.s); G.segs = []; G.undo = []; G.tries = 0; G.hold = []; openSeg(); view = 'play'; }
   function go(a) {
     var s = G.s, g = seg(), w = s.saw; sheet = null; tab = null;
     if (a.t === 'next') { g.acts.push(a); g.states.push(plain(s)); shut(g); finish(); return; }
@@ -82,9 +100,9 @@
     else if (s.ph === 'ot' && !s.pend.length && !windowOpen(s)) { g.acts.push({ t: 'next' }); g.states.push(plain(s)); shut(g); finish(); return; }
     keepHeld(); bringUp(); save(); draw();
   }
-  function finish() { G.undo = []; view = 'review'; sheet = null; save(); draw(); }
+  function finish() { G.fin = 1; G.undo = []; view = 'review'; sheet = null; save(); draw(); }
   function undo() { var u = G.undo.pop(), g = seg(); if (!u) return; G.s = u.s; g.acts.length = u.n; g.states.length = u.n; G.log.length = u.log; G.news = []; save(); draw(); }
-  function redo() { record(); G.s = plain(G.start); G.segs = []; G.undo = []; G.tries++; G.hold = []; G.news = ['Same cards, same turn. Try again.']; openSeg(); view = 'play'; save(); draw(); }
+  function redo() { record(); G.fin = 0; G.s = plain(G.start); G.segs = []; G.undo = []; G.tries++; G.hold = []; G.news = ['Same cards, same turn. Try again.']; openSeg(); view = 'play'; save(); draw(); }
   function total() { return G.segs.reduce(function (n, g) { return n + (g.res ? g.res.loss : 0); }, 0); }
   /* Only the first try at a turn counts. */
   function record() { if (G.hist.length && G.hist[G.hist.length - 1].t === G.start.turn) return; var l = total(); G.hist.push({ t: G.start.turn, l: +l.toFixed(3), s: X.score(l) }); }
@@ -93,12 +111,12 @@
     rec(G.s, { t: 'next' }); if (G.s.over) { over(); return; } turnBegins(); save(); draw();
   }
   function average(h) { return Math.round(h.reduce(function (n, x) { return n + x.s; }, 0) / Math.max(1, h.length)); }
-  function over() { view = 'over'; if (!G.logged) { G.logged = 1; var l = load('cp-log', []); l.unshift({ d: Date.now(), deck: G.s.deck, t: G.s.over, a: average(G.hist), tr: G.s.tr }); store('cp-log', l.slice(0, 30)); } save(); draw(); }
+  function over() { view = 'over'; if (!G.logged) { G.logged = 1; R.add({ kind: 'end', game: G.gid, deck: G.s.deck, tr: G.s.tr, won: G.s.over, avg: average(G.hist) }); } save(); draw(); }
 
   // ---- opening hand
   function handPick(kept) {
     var id = ++nid; tab = { wait: 1, kept: kept }; draw();
-    ask({ cmd: 'hand', id: id, s: plain(G.s), kept: kept }, function (r) { tab = { r: r, kept: kept }; if (r) G.hands.push({ s: r.score, kept: kept }); save(); draw(); });
+    ask({ cmd: 'hand', id: id, s: plain(G.s), kept: kept }, function (r) { tab = { r: r, kept: kept }; if (r) { G.hands.push({ s: r.score, kept: kept }); logHand('hand', G.s, kept, r); } save(); draw(); });
   }
   function handOn() {
     var k = tab.kept; tab = null; rec(G.s, { t: k ? 'keep' : 'mull' });
@@ -109,7 +127,7 @@
   // ---- ten hands
   function quickStart() { quick = { n: 0, list: [], s: null }; view = 'quick'; quickDeal(); }
   function quickDeal() { quick.s = M.newGame('fynn', (Math.random() * 2147483647) | 0, { trouble: 1 }); tab = null; draw(); }
-  function quickPick(kept) { tab = { wait: 1, kept: kept }; draw(); ask({ cmd: 'hand', id: ++nid, s: plain(quick.s), kept: kept }, function (r) { tab = { r: r, kept: kept }; quick.list.push({ ok: !!r && r.loss === 0, s: r ? r.score : 0, hand: quick.s.hand.slice(), kept: kept }); draw(); }); }
+  function quickPick(kept) { tab = { wait: 1, kept: kept }; draw(); ask({ cmd: 'hand', id: ++nid, s: plain(quick.s), kept: kept }, function (r) { tab = { r: r, kept: kept }; if (r) logHand('quick', quick.s, kept, r); quick.list.push({ ok: !!r && r.loss === 0, s: r ? r.score : 0, hand: quick.s.hand.slice(), kept: kept }); draw(); }); }
   function quickNext() { quick.n++; if (quick.n >= 10) { tab = null; view = 'quickdone'; draw(); } else quickDeal(); }
 
   // ---- pieces
@@ -119,14 +137,14 @@
   function many(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
   function home() {
-    var log = load('cp-log', []);
+    var log = R.games(R.list).slice(-5).reverse();
     return '<div class="scroll text"><h1>Commander Practice</h1><p class="mut">Play a deck alone. After each turn you see how you did and what the best play was.</p><div class="stack">' +
       (G && !G.logged ? btn('resume', 'Carry on: turn ' + Math.max(1, G.s.turn), 'go') : '') +
       '<div class="decks">' + DECKS.map(function (d) { var on = (set.deck || 'fynn') === d.id; return '<button class="deck' + (on ? ' on' : '') + '" data-do="deck" data-arg="' + d.id + '"' + (d.soon ? ' disabled' : '') + '>' + (d.pic ? card(M.K[d.pic]) : '<span class="card"><span>' + d.n + '</span></span>') + '<span><b>' + d.n + '</b><span class="mut sm">' + d.t + '</span></span></button>'; }).join('') + '</div>' +
       '<button class="sw" role="switch" aria-checked="' + !!set.tr + '" data-do="trouble"><span>Trouble<br><span class="mut sm">Now and then someone removes a creature or clears the board</span></span><i></i></button>' +
       '<div class="sw"><span>Screen</span><span class="seg">' + [['auto', 'Automatic'], ['phone', 'Phone'], ['big', 'Big']].map(function (o) { return '<button class="' + ((set.scr || 'auto') === o[0] ? 'on' : '') + '" data-do="screen" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>' +
-      '<div class="row">' + btn('new', 'New game', G && !G.logged ? '' : 'go') + btn('quick', 'Rate ten hands') + '</div></div>' +
-      (log.length ? '<h3>Your last games</h3><table class="hist"><tr><th>Date</th><th>Won on turn</th><th>Average rating</th></tr>' + log.slice(0, 8).map(function (g) { return '<tr><td>' + new Date(g.d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + (g.tr ? ', trouble' : '') + '</td><td>' + (g.t > 0 ? g.t : 'lost') + '</td><td>' + g.a + '</td></tr>'; }).join('') + '</table>' : '') +
+      '<div class="row">' + btn('new', 'New game', G && !G.logged ? '' : 'go') + btn('quick', 'Rate ten hands') + '</div>' + (R.list.length ? btn('habits', 'Your habits') : '') + '</div>' +
+      (log.length ? '<h3>Your last games</h3>' + gameTable(log) : '') +
       '<h3>How it works</h3><div class="sm mut"><p>The coach lists the sensible ways to play your turn, then finishes the game from each one hundreds of times with random draws. The best play is the one that knocks out the whole table soonest, with some credit for knocking players out early and for keeping your life up.</p><p>It never looks at your next card. It only knows what you know.</p><p>Ann, Bob and Cal build a plain board so your cards have targets. They never attack, block or answer you, so cards that get past blockers or stop an attack do nothing here.</p><p>Vorinclex doubles Fynn\'s poison in this app. No official ruling confirms that, so agree on it with your table.</p><p>Card pictures come from Scryfall. This is unofficial fan content, not made or approved by Wizards of the Coast.</p></div></div>';
   }
 
@@ -207,6 +225,33 @@
       G.hands.map(function (x) { return '<tr><td>Opening hand</td><td class="mut">' + (x.kept ? 'Kept' : 'New hand') + '</td><td>' + x.s + '</td></tr>'; }).join('') + h.map(function (x) { return '<tr><td>' + x.t + '</td><td class="mut">' + X.word(x.s) + '</td><td>' + x.s + '</td></tr>'; }).join('') + '</table><p></p><div class="row">' + btn('home', 'Home') + btn('new', 'New game', 'go') + '</div></div>';
   }
 
+  // ---- your habits
+  function shortDay(t) { return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+  function bar(n, of) { return '<span class="meter"><u style="width:' + Math.max(2, Math.round(100 * n / Math.max(of, 0.001))) + '%"></u></span>'; }
+  function gameTable(l) { return '<table class="hist"><tr><th>Game</th><th>Result</th><th colspan="2">Average rating</th></tr>' + l.map(function (g) { return '<tr><td>' + shortDay(g.at) + (g.tr ? ', trouble' : '') + '</td><td>' + (g.won ? 'Won, turn ' + g.won : g.lost ? 'Lost' : 'Not finished') + '</td><td class="grow">' + (g.avg === null ? '' : bar(g.avg, 100)) + '</td><td>' + (g.avg === null ? '–' : g.avg) + '</td></tr>'; }).join('') + '</table>'; }
+  function fresh() { return R.list.filter(function (r) { return !r.copied; }); }
+  function habits() {
+    var s = R.summary(R.list), top = s.costs.length ? s.costs[0].loss : 1, h = s.hands, f = fresh().length, o = head('Your habits') + '<div class="scroll text">';
+    if (R.failed) o += '<p class="why2">This device isn\'t letting the app save. New results last only until you close it.</p>';
+    if (!s.turns && !h.n) return o + '<p class="mut">Nothing rated yet. Play a game or rate ten hands first.</p></div>';
+    if (s.turns) {
+      o += '<div class="rate">' + ring(s.average) + '<div><h2>Your average turn</h2><div class="mut sm">' + many(s.turns, 'turn') + ' rated in ' + many(s.games.filter(function (g) { return g.turns.length; }).length, 'game') + '. ' + s.best + ' were the best play.' + (s.later === null ? '' : ' First half ' + s.earlier + ', second half ' + s.later + '.') + '</div></div></div>';
+      if (s.costs.length) o += '<h3>What costs you the most</h3><ul class="costs">' + s.costs.slice(0, 6).map(function (c) { return '<li><div><b>' + esc(c.label) + '</b><span>' + many(c.n, 'time') + ', ' + (c.loss < 0.1 ? 'under 0.1' : c.loss.toFixed(1)) + ' turns lost</span></div>' + bar(c.loss, top) + (c.last && c.last.why ? '<p class="mut sm">Last: ' + esc(c.last.why) + '</p>' : '') + '</li>'; }).join('') + '</ul>';
+      else if (s.detailed) o += '<p>No mistakes yet. Keep going.</p>';
+      if (s.cards.length) o += '<h3>Cards you overlook</h3><p>' + s.cards.slice(0, 6).map(function (c) { return esc(c.name) + (c.n > 1 ? ' (' + c.n + ')' : ''); }).join(', ') + '</p>';
+    }
+    if (h.n) o += '<h3>Opening hands</h3><p>' + h.right + ' of ' + h.n + ' right.' + (h.keptWeak ? ' You kept ' + many(h.keptWeak, 'weak hand') + '.' : '') + (h.sentGood ? ' You sent back ' + many(h.sentGood, 'good hand') + '.' : '') + '</p><table class="hist"><tr><th>Lands in hand</th><th>Hands</th><th>Right</th></tr>' + h.byLands.map(function (l) { return '<tr><td>' + l.lands + '</td><td>' + l.n + '</td><td>' + l.right + '</td></tr>'; }).join('') + '</table>';
+    if (s.byTurn.length > 1) o += '<h3>By turn</h3><table class="hist"><tr><th>Turn</th><th>Times</th><th colspan="2">Average rating</th></tr>' + s.byTurn.map(function (t) { return '<tr><td>' + t.turn + '</td><td>' + t.n + '</td><td class="grow">' + bar(t.avg, 100) + '</td><td>' + t.avg + '</td></tr>'; }).join('') + '</table>';
+    if (s.games.length) o += '<h3>Games</h3>' + gameTable(s.games.slice(-12).reverse());
+    return o + '<p class="mut sm">Only your first try at each turn counts. Everything here stays on this device unless you copy it.</p></div><div class="foot">' + btn('copyall', 'Copy everything') + btn('copynew', copied || (f ? 'Copy new results (' + f + ')' : 'No new results'), 'go', undefined, !f && !copied) + '</div>';
+  }
+  var copied = '';
+  function copy(l) {
+    if (!l.length) return; var t = R.text(l), said = function (ok) { copied = ok ? 'Copied. Paste it to Claude' : 'Couldn\'t copy'; if (ok) { l.forEach(function (r) { r.copied = 1; }); R.update(l); } draw(); setTimeout(function () { copied = ''; if (view === 'habits') draw(); }, 4000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { said(true); }, function () { said(old(t)); }); else said(old(t));
+    function old(t) { var a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = 0; document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } a.remove(); return ok; }
+  }
+
   // ---- sheets
   function show(html, foot) { return '<div class="shade" data-do="close"></div><div class="sheet" role="dialog"><div class="in">' + html + '</div><div class="ft">' + (foot || btn('close', 'Close')) + '</div></div>'; }
   function why(s, k, from) { // why can't this be played?
@@ -264,7 +309,7 @@
   function bottom_() { var short = navigator.standalone === true && innerHeight > innerWidth && screen.height - innerHeight > 20; document.documentElement.style.setProperty('--sb', short ? '6px' : 'env(safe-area-inset-bottom)'); }
   function draw() {
     var keepS = document.querySelector('.hand'), x = keepS ? keepS.scrollTop : 0, b = document.querySelector('.board'), y = b ? b.scrollTop : 0, h;
-    h = view === 'home' ? home() : view === 'hand' ? handView() : view === 'bottom' ? bottomView() : view === 'review' ? review() : view === 'over' ? overView() : view === 'quick' ? quickView() : view === 'quickdone' ? quickDone() : playView();
+    h = view === 'home' ? home() : view === 'habits' ? habits() : view === 'hand' ? handView() : view === 'bottom' ? bottomView() : view === 'review' ? review() : view === 'over' ? overView() : view === 'quick' ? quickView() : view === 'quickdone' ? quickDone() : playView();
     bottom_(); document.body.className = big() ? 'xl' : ''; shape = big() + '' + wide(); $('app').innerHTML = h; fit(); if ((keepS = document.querySelector('.hand'))) keepS.scrollTop = x; if ((b = document.querySelector('.board'))) b.scrollTop = y;
     var o = '', inner = document.querySelector('.sheet .in'), sy = inner ? inner.scrollTop : 0, was = $('over').dataset.k || '', kind = '';
     if (view === 'play' && G.s.pend.length && !(sheet && sheet.t === 'peek')) { o = pendSheet(); kind = 'p' + G.s.pend[0].k; }
@@ -274,8 +319,9 @@
   }
 
   var DO = {
-    home: function () { view = 'home'; sheet = null; tab = null; }, resume: function () { view = G.back || 'play'; tab = null; if (G.s.ph === 'mull') view = 'hand'; else if (!G.s.turn) view = 'bottom'; else { view = roundOver() ? 'review' : 'play'; revive(); } },
+    home: function () { view = 'home'; sheet = null; tab = null; }, resume: function () { view = G.back || 'play'; tab = null; if (G.s.ph === 'mull') view = 'hand'; else if (!G.s.turn) view = 'bottom'; else { view = roundOver() ? 'review' : 'play'; if (roundOver()) { G.fin = 1; logTurn(); } revive(); } },
     deck: function (a) { set.deck = a; store('cp-set', set); }, screen: function (x) { set.scr = x; sevenW = 0; store('cp-set', set); }, trouble: function () { set.tr = set.tr ? 0 : 1; store('cp-set', set); }, 'new': function () { newGame(); }, quick: quickStart,
+    habits: function () { view = 'habits'; copied = ''; }, copynew: function () { copy(fresh()); }, copyall: function () { copy(R.list); },
     keep: function () { handPick(true); }, mull: function () { handPick(false); }, handon: handOn, bottom: function (a) { bottom(M.legal(G.s)[+a]); },
     qkeep: function () { quickPick(true); }, qmull: function () { quickPick(false); }, qnext: quickNext,
     see: function (a) { sheet = { t: 'card', k: +a }; }, card: function (a) { sheet = { t: 'card', k: +a, from: 'h' }; }, cmd: function () { sheet = { t: 'card', k: M.DECKS[G.s.deck].cmd, from: 'c' }; }, topc: function () { sheet = { t: 'card', k: G.s.lib[G.s.lib.length - 1], from: 't' }; },
@@ -296,6 +342,7 @@
   var sized; addEventListener('resize', function () { clearTimeout(sized); sized = setTimeout(function () { sevenW = 0; if (shape !== big() + '' + wide()) draw(); else fit(); }, 80); });
   if (G && (G.v !== 1 || !G.s || !M.DECKS[G.s.deck])) G = null;
   draw();
+  R.open().then(function () { moveOld(); if (view === 'home') draw(); }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(function () { return caches.open('commander-pics'); }).then(function (c) { // keep every picture on the phone, one at a time
     var l = Object.keys(M.PICS), i = 0, miss = 0;
     (function next() { if (i >= l.length || miss > 3) return; var u = PIC + M.PICS[l[i++]]; c.match(u).then(function (hit) { return hit || fetch(u, { mode: 'cors', credentials: 'omit' }).then(function (r) { if (r.ok) return c.put(u, r); }); }).catch(function () { miss++; }).then(next); })();

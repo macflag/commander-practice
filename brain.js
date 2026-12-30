@@ -80,6 +80,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
 
   /* Compare everything, a few trials each at first, then more for the ones still in the running. */
   B.analyze = function (start, effort) {
+    start = M.clone(start); // the caller may go on playing
     var e = effort || 1, r = lines(start), l = r.list, base = 1000003;
     var rounds = [[5, 90], [20, 30], [70, 12], [200, 6], [500, 6]];
     for (var i = 0; i < rounds.length && l.length > 1; i++) {
