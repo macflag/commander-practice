@@ -110,3 +110,40 @@ window.checkHint = async function () {
     if (!asked) out.push('     (nobody attacked with a choice of blocks this game)');
   } return out;
 };
+
+/* What your commander costs now: under the card on the table, and at the top of the opened card. */
+window.checkCost = async function () {
+  const M = MTG, T = n => new Promise(r => setTimeout(r, n)), all = d => [...document.querySelectorAll('[data-do=' + d + ']')].filter(b => !b.disabled), press = d => { const b = all(d)[0]; if (!b) throw Error('no button ' + d + ' in ' + CP.state().view); b.click(); }, out = [], ok = (n, c, x) => out.push((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : ' ' + String(x === undefined ? '' : x).slice(0, 300))), flat = e => (e ? e.innerText : '').replace(/\s+/g, ' ').trim();
+  for (const deck of ['fynn', 'pantlaza', 'kefnet']) {
+    if (CP.state().view !== 'home') press('home'); all('deck').find(b => b.dataset.arg === deck).click(); if (all('restart').length && !all('new').length) press('restart'); press('new'); press('keep'); for (let i = 0; i < 600 && document.querySelector('.wait'); i++) await T(25); await T(40); press('handon'); while (CP.state().view === 'bottom') press('bottom'); await T(60);
+    const s = CP.state().G.s, own = M.CARDS[M.DECKS[deck].cmd].c.tot;
+    for (const tax of [0, 1, 2, 5]) {
+      s.tax = tax; press('cmd'); await T(30); const now = own + 2 * tax, top = flat(document.querySelector('.sheet .t')); ok(deck + ', cast ' + tax + ' times: the opened card says ' + now, tax ? top.includes(now + ' mana (' + own + ' + ' + 2 * tax + ' extra)') : top.includes(own + ' mana') && !/extra/.test(top), top); all('close').pop().click(); await T(30);
+      const b = all('cmd')[0], em = b.querySelector('em'); ok('  the table says it too', flat(em) === 'commander · ' + now + ' mana', flat(em)); ok('  ' + (tax ? 'and it stands out' : 'and it stays plain'), !!em.querySelector('.up') === tax > 0); ok('  it fits', em.scrollWidth <= em.clientWidth + 1 && em.scrollHeight <= em.clientHeight + 1, em.scrollWidth + ' in ' + em.clientWidth + ', ' + em.scrollHeight + ' in ' + em.clientHeight); ok('  and it is read out', b.getAttribute('aria-label').includes(now + ' mana'), b.getAttribute('aria-label'));
+    }
+  } return out;
+};
+
+/* Any card on the attack and block screens opens full size, and Back returns to the same choices. */
+window.checkZoom = async function () {
+  const M = MTG, T = n => new Promise(r => setTimeout(r, n)), all = d => [...document.querySelectorAll('[data-do=' + d + ']')].filter(b => !b.disabled), press = (d, i) => { const b = all(d)[i || 0]; if (!b) throw Error('no button ' + d + ' in ' + CP.state().view); b.click(); }, out = [], ok = (n, c, x) => out.push((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : ' ' + String(x === undefined ? '' : x).slice(0, 300))), text = q => (document.querySelector(q) || { innerText: '' }).innerText.replace(/\s+/g, ' '), G = () => CP.state().G, done = {};
+  /* Click it: the card fills the sheet. Then back: the screen is as it was. */
+  const look = async (what, el) => { if (!el) { ok(what + ': there is a card', false); return; } const before = document.querySelector('#over').innerHTML, small = el.getBoundingClientRect().width, name = (el.querySelector('img') || {}).alt || (el.getAttribute('aria-label') || '').split(', full size')[0]; el.click(); await T(60); const im = document.querySelector('.sheet .big img'), w = im ? im.getBoundingClientRect().width : 0; ok(what + ': ' + name + ' opens bigger', !!im && im.alt === name && w > Math.max(120, small * 1.4), Math.round(small) + ' to ' + Math.round(w)); ok('  its size and text are there', text('.sheet .t').includes(name)); if (im) press('close', all('close').length - 1); await T(60); ok('  and back to the same choices', document.querySelector('#over').innerHTML === before); };
+  const pictures = q => [...document.querySelectorAll(q)];
+  for (let round = 0; round < 14 && !(done.block && done.attack && done.clash && done.peek); round++) {
+    if (CP.state().view !== 'home') press('home'); all('deck').find(b => b.dataset.arg === (round % 2 ? 'pantlaza' : 'fynn')).click(); press('new'); press('keep'); for (let i = 0; i < 600 && document.querySelector('.wait'); i++) await T(25); await T(40); press('handon'); while (CP.state().view === 'bottom') press('bottom'); await T(40);
+    for (let n = 0; n < 500 && CP.state().view !== 'over' && !(done.block && done.attack && done.clash && done.peek); n++) {
+      const st = CP.state(), s = st.G.s; if (st.view === 'review') { for (let i = 0; i < 800 && document.querySelector('.wait'); i++) await T(25); press('nextturn'); await T(20); continue; }
+      if (s.pend[0] && s.pend[0].k === 'block') {
+        if (!done.block) { const f = pictures('.sheet .fi>.fc2'); await look('attacked, the attacker', f[0]); if (all('pickb').length) { press('pickb'); await T(30); const b = pictures('.sheet .pick button')[0]; if (b) { b.click(); await T(30); if (!all('doblock').length && all('close').length) press('close', all('close').length - 1); await T(30); await look('  with a blocker chosen, the attacker', pictures('.sheet .fi>.fc2')[0]); } } done.block = 1; }
+        if (!done.peek && all('peek').length && s.bf.length) { press('peek'); await T(30); press('perm'); await T(40); ok('looking at the table: a card there opens', !!document.querySelector('.sheet .big img')); if (document.querySelector('.sheet .big')) press('close', all('close').length - 1); await T(30); ok('  then the table again, not the question', !document.querySelector('.sheet') && all('close').length > 0); const op = all('foe')[0]; if (op) { op.click(); await T(40); ok('  an opponent opens too', !!document.querySelector('.sheet .foe')); press('close', all('close').length - 1); await T(30); } press('close'); await T(30); ok('  and back to choosing blocks', all('doblock').length === 1); done.peek = 1; }
+        press('doblock'); await T(20); continue;
+      }
+      if (s.ph === 'cb' && !s.pend.length) { if (!done.clash && Object.keys(s.blk || {}).length) { const f = pictures('.sheet .fi>.fc2:not(.none)'); await look('they block: your attacker', f[0]); await look('they block: the blocker', pictures('.sheet .fi>.fc2:not(.none)').find(e => e.previousElementSibling && e.previousElementSibling.className === 'vs')); done.clash = 1; } CP.state().sheet ? press('close') : 0; press('act', all('act').length - 1); await T(20); continue; }
+      const a = M.PLAY[s.deck].step(s); if (a.t === 'atk' && !done.attack && all('attack').length) { press('attack'); await T(40); press('all'); await T(30); await look('choosing attacks: your creature', pictures('.sheet .atk>*')[0]); const m = pictures('.sheet .mis [data-do]')[0]; if (m) { await look('choosing attacks: one that can block', m); done.attack = 1; } press('close', all('close').length - 1); await T(30); }
+      go1(a); await T(10);
+    }
+  }
+  ['block', 'attack', 'clash', 'peek'].forEach(k => ok('seen: ' + k, !!done[k])); return out;
+  function go1(a) { const b = document.createElement('button'); b.dataset.do = 'act'; b.dataset.arg = JSON.stringify(a); document.body.appendChild(b); b.click(); b.remove(); }
+};

@@ -74,7 +74,7 @@ p{margin:0 0 10px}
 .perm.act .card{box-shadow:0 0 0 2px var(--go)}
 .perm .tag{position:absolute;right:-4px;top:-5px;z-index:2;background:var(--tx);color:#101513;border-radius:9px;padding:0 6px;font-weight:700;font-size:12px;line-height:19px}
 .perm .pt{position:absolute;right:-3px;bottom:20px;z-index:2;background:#0c100e;color:var(--tx);border-radius:7px;padding:0 5px;font-weight:700;font-size:12px;line-height:18px;border:1px solid var(--line)}
-.perm em{font-style:normal;display:block;height:18px;line-height:18px;font-size:12px;overflow:hidden}
+.perm em{font-style:normal;display:block;height:18px;line-height:18px;font-size:12px;overflow:hidden}.up{color:var(--warn);font-weight:700}.perm em.cc{height:auto;overflow:visible;letter-spacing:-.01em;font-size:clamp(11px,calc(var(--bw,96px)/11),14px)}.cc span{white-space:nowrap}
 .empty{color:var(--mut);padding:18px 8px;text-align:center}
 .bar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:var(--pan)}
 .bar .mana{font-weight:600;line-height:1.2;min-width:64px}.bar .mana small{display:block;color:var(--mut);font-weight:400;font-size:12px}
@@ -100,7 +100,7 @@ p{margin:0 0 10px}
 .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .pick button{font-size:12px;text-align:center;color:var(--mut)}
 .atk{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
-.atk .card{width:58px;flex:none}.atk .nm{flex:1;min-width:0;font-weight:600;font-size:14px;line-height:1.2}.atk .nm small{display:block;color:var(--mut);font-weight:400}
+.atk .zc{width:58px;flex:none;display:block}[data-do=zoom]{cursor:pointer}.atk .nm{flex:1;min-width:0;font-weight:600;font-size:14px;line-height:1.2}.atk .nm small{display:block;color:var(--mut);font-weight:400}
 .seg{display:flex;background:#0f1512;border-radius:11px;padding:3px}
 .seg button{min-width:43px;min-height:40px;text-align:center;border-radius:9px;font-size:14px;color:var(--mut)}
 .seg button.on{background:var(--go);color:#07210f;font-weight:700}.seg button.on.stay{background:#46534c;color:var(--tx)}
@@ -138,7 +138,7 @@ input{font:16px/1.3 inherit;font-size:16px;width:100%;min-height:50px;padding:10
 .xl .sheet{inset:0;margin:auto;width:min(900px,94vw);max-width:none;height:fit-content;max-height:92dvh;border-radius:20px;padding-bottom:0}
 .xl .sheet .in{padding:24px 24px 10px}.xl .sheet .ft{padding:10px 24px 22px}
 .xl .big{gap:24px}.xl .big .card{width:min(380px,46%)}.xl .pick{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}.xl .pick button{font-size:15px}
-.xl .atk .card{width:84px}.xl .atk .nm{font-size:18px}.xl .seg button{min-width:72px;min-height:48px;font-size:17px}
+.xl .atk .zc{width:84px}.xl .atk .nm{font-size:18px}.xl .seg button{min-width:72px;min-height:48px;font-size:17px}
 @media (prefers-reduced-motion:no-preference){:not(.still)>.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.4}}.fromr{animation:fr .16s ease-out}.froml{animation:fl .16s ease-out}@keyframes fr{from{transform:translateX(70px);opacity:.3}}@keyframes fl{from{transform:translateX(-70px);opacity:.3}}}
 </style>
 </head>
