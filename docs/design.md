@@ -75,6 +75,13 @@ to be true after every move of thousands of random games. Each opponent's turn i
 **Card sizes.** `fit()` in `app.js` picks the largest cards that keep the whole hand and table in view, after every change.
 Cards are always shown whole. Lands are smaller than the rest. Only a very full table scrolls.
 
+**Looking through cards.** A tapped card remembers the row it came from (`rowOf` in `app.js`): the hand, the opening hand, your
+table or an opponent's. Swipe, the arrows beside Close, or the arrow keys go to the next one. A swipe is never a tap.
+
+**Hints.** Every deck has one. `X.plan` says where you stand, and `X.nudge` turns the coach's best play into a push in the right
+direction that names no card; it uses the look already made for this part of the turn. Kefnet's hint is about his combos instead,
+except in a fight.
+
 **Kefnet's combos.** `combo.js` ranks the six ways to win by how many turns away they are. The stand-in player steers by it,
 and the hint and the lesson on the score page are written from it. Time is counted in rounds, so extra turns are free. A
 trial counts as won once a loop can repeat by itself; the player gets a button to end the game there. Counterspells can

@@ -9,7 +9,7 @@ self.onmessage = function (e) {
   try {
     if (m.cmd === 'look') { kept[m.id] = look(m.start, m.ms); return; }
     if (m.cmd === 'rate') { var an = kept[m.id] || look(m.start); delete kept[m.id]; r = MTG.EXPLAIN.stretch(an, m.you); }
-    if (m.cmd === 'hint') r = MTG.EXPLAIN.hint(look(m.start));
+    if (m.cmd === 'hint') r = MTG.EXPLAIN.hint(kept[m.seg] || look(m.start)); // the look at this turn may be done already
     if (m.cmd === 'hand') r = MTG.EXPLAIN.hand(m.s, m.kept);
     if (m.cmd === 'clear') { kept = {}; return; }
     postMessage({ id: m.id, ok: r });

@@ -21,7 +21,7 @@
   var W = null, nid = Date.now() % 1e9, local = {};
   try { W = new Worker('worker.js'); W.onmessage = function (e) { done(e.data); }; W.onerror = function () { W = null; Object.keys(jobs).forEach(function (id) { here(jobs[id].m); }); }; } catch (e) { W = null; }
   function done(d) { var j = jobs[d.id]; if (!j) return; delete jobs[d.id]; j.cb(d.ok || null, d.err); }
-  function here(m) { setTimeout(function () { try { if (m.cmd === 'look') local[m.id] = M.BRAIN.analyze(m.start, 1, m.ms); else done({ id: m.id, ok: m.cmd === 'hint' ? X.hint(M.BRAIN.analyze(m.start, 1)) : m.cmd === 'hand' ? X.hand(m.s, m.kept) : X.stretch(local[m.id] || M.BRAIN.analyze(m.start, 1), m.you) }); } catch (e) { done({ id: m.id, err: String(e) }); } }, 30); }
+  function here(m) { setTimeout(function () { try { if (m.cmd === 'look') local[m.id] = M.BRAIN.analyze(m.start, 1, m.ms); else done({ id: m.id, ok: m.cmd === 'hint' ? X.hint(local[m.seg] || M.BRAIN.analyze(m.start, 1, 4000)) : m.cmd === 'hand' ? X.hand(m.s, m.kept) : X.stretch(local[m.id] || M.BRAIN.analyze(m.start, 1), m.you) }); } catch (e) { done({ id: m.id, err: String(e) }); } }, 30); }
   function ask(m, cb) { if (cb) jobs[m.id] = { m: m, cb: cb }; if (W) W.postMessage(m); else here(m); }
   // ---- how big the screen is, and how big the cards can be on it
   function big() { return set.scr === 'big' || (set.scr !== 'phone' && Math.min(innerWidth, innerHeight) >= 700); }
@@ -219,7 +219,7 @@
   function fightRow(left, mid, right, c) { return '<div class="fi">' + left + '<span class="vs" aria-hidden="true">' + mid + '</span>' + right + '<div class="ft2 ' + (c[2] || '') + '"><b>' + esc(c[0]) + '</b>' + (c[1] ? '<small>' + esc(c[1]) + '</small>' : '') + '</div></div>'; }
   /* You attacked and they have chosen their blocks. */
   function clashSheet() {
-    var s = G.s, P = M.PLAY[s.deck], h = '<h2>' + (Object.keys(s.blk || {}).length ? 'They choose blocks' : 'Nobody blocks') + '</h2>';
+    var s = G.s, P = M.PLAY[s.deck], h = '<h2 class="hh">' + (Object.keys(s.blk || {}).length ? 'They choose blocks' : 'Nobody blocks') + (M.legal(s).length > 1 ? HINTB : '') + '</h2>';
     s.atk.forEach(function (a) { var p = M.byId(s, a[0]); if (!p) return; var bl = ((s.blk || {})[p.i] || []).map(function (i) { return M.ref(s, 'x' + i); }).filter(Boolean), n = P.hitFor(s, p), who = M.OPP[a[1]]; if (bl.length) h += fightRow(face(s, p), '⚔', face(s, bl[0]), clash(s, p, bl)); else h += fightRow(face(s, p), '→', '<span class="fc2 none">Not<br>blocked</span>', s.fog & 4 ? ['No damage', 'All combat damage is stopped', 'even'] : D().goal === 'poison' ? [who + ': ' + (n ? n + ' more poison' : 'loses ' + Math.max(0, M.power(s, p))), '', 'good'] : [who + ' loses ' + n, '', 'good']); });
     return show(h, '<div class="row">' + (M.legal(s).length > 1 ? btn('peek', 'Use a card first') : '') + btn('act', 'Deal damage', 'go', JSON.stringify({ t: 'dmg' })) + '</div>' + (G.undo.length ? '<div style="margin-top:10px">' + btn('undo', 'Undo the attack') + '</div>' : ''));
   }
@@ -230,7 +230,7 @@
     var s = G.s, P = M.PEND.block, at = P.at(s), b = chosen(), L = M.legal(s), tricks = L.filter(function (a) { return a.act; }), used = [], lose = 0, h, i; for (i in b) used = used.concat(b[i]);
     if (sheet && sheet.t === 'tricks') return show('<h2>Use which card?</h2><div class="stack">' + tricks.map(function (a) { return btn('act', esc(M.label(s, a)), 'go', JSON.stringify(a)); }).join('') + '</div>', btn('close', 'Back'));
     if (sheet && sheet.t === 'pickb') { var q = M.ref(s, 'x' + sheet.a), l = q ? M.myCreatures(s).filter(function (p) { return M.F.canBlock(s, p, q); }) : [], mine = b[sheet.a] || []; if (q) return show('<h2>Who blocks ' + esc(C[q.k].sn) + '?</h2><p class="mut sm">' + ((M.kws(s, q) & 65536) ? 'It has menace, so it takes two blockers.' : 'You can choose more than one.') + '</p><div class="pick">' + l.map(function (p) { var on = mine.indexOf(p.i) >= 0, busy = !on && used.indexOf(p.i) >= 0, c = clash(s, q, [p]); return '<button data-do="setb" data-arg="' + sheet.a + ',' + p.i + '" class="' + (on ? 'on' : '') + '">' + face(s, p, on) + '<span>' + (busy ? 'blocking another one' : esc(c[0])) + '</span></button>'; }).join('') + '</div>', btn('close', mine.length ? 'Done' : 'Nobody', mine.length ? 'go' : '')); }
-    h = '<h2>' + M.OPP[s.inc.i] + ' attacks you</h2><p class="mut sm">You have ' + s.life + ' life. ' + (at.some(function (a) { return M.myCreatures(s).some(function (p) { return M.F.canBlock(s, p, a); }); }) ? 'Tap a space to choose who blocks.' : 'None of your creatures can block.') + '</p>';
+    h = '<h2 class="hh">' + M.OPP[s.inc.i] + ' attacks you' + (L.length > 1 ? HINTB : '') + '</h2><p class="mut sm">You have ' + s.life + ' life. ' + (at.some(function (a) { return M.myCreatures(s).some(function (p) { return M.F.canBlock(s, p, a); }); }) ? 'Tap a space to choose who blocks.' : 'None of your creatures can block.') + '</p>';
     at.forEach(function (a) { var l = (b[a.i] || []).map(function (x) { return M.byId(s, x); }), n = Math.max(0, M.power(s, a)) * (M.kws(s, a) & 2048 ? 2 : 1), can = M.myCreatures(s).some(function (p) { return M.F.canBlock(s, p, a); }), off = short(s, a, l), stop = (s.fog & 6) || ((s.fog & 1) && !/Spider/.test(C[a.k].sub)); if (stop) n = 0; if (!l.length || off) lose += n; else if (M.F.atkKw(s, a) & 4) lose += Math.max(0, n - l.reduce(function (z, p) { return z + M.tough(s, p); }, 0));
       var fl = M.kws(s, a) & 128, c = off ? ['Needs two blockers', 'It has menace', 'even'] : l.length ? clash(s, a, l) : [n ? 'You lose ' + n : 'No damage', can ? '' : fl ? 'It flies. Only flying or reach can block it' : 'Nobody can block it', ''];
       h += fightRow(face(s, a), l.length ? '⚔' : '→', can ? '<button class="slot" data-do="pickb" data-arg="' + a.i + '" aria-label="Choose who blocks ' + esc(C[a.k].sn) + '">' + (l.length ? face(s, l[0], 1) + (l.length > 1 ? '<i class="tag">+' + (l.length - 1) + '</i>' : '') : '<span class="fc2 none">Tap to<br>block</span>') + '</button>' : '<span class="fc2 none off">Can\'t<br>block</span>', c); });
@@ -262,7 +262,7 @@
     else bar = (atk ? btn(atk.t === 'combat' ? 'act' : 'attack', atk.t === 'combat' ? 'Go to combat' : 'Attack', 'go', atk.t === 'combat' ? JSON.stringify({ t: 'combat' }) : undefined) : '') + btn('end', !end && must.length ? esc(C[must[0].k].sn) + ' has to attack' : 'End turn', atk ? '' : 'go', undefined, !end);
     var phase = s.ph === 'ot' ? 'Just before your next turn. You have ' + mana + ' mana for flash, instants and abilities.' : s.ph === 'cb' ? 'You\'re attacking. Tap a card to use it now, or deal damage.' : s.ph === 'da' ? 'Combat: choose your attackers' : s.ph === 'm1' ? 'Your turn' + (atk ? ', before attacking' : '') : 'Your turn, after attacking';
     var news = G.news.filter(function (t) { return t[0] !== '—' && t.indexOf('You keep') !== 0; }).slice(-3).join(' ');
-    return '<div class="play' + (wide() ? ' wide' : '') + (s.fi ? ' real' : '') + '"><div class="top"><button data-do="home" aria-label="Home">‹</button><b>Turn ' + s.turn + '</b><span class="mut sm">' + s.life + ' life</span><span class="sp"></span>' + (D().combo ? '<button data-do="hint" class="hintb">Hint</button>' : '') + (G.undo.length ? '<button data-do="undo">Undo</button>' : '') + '<button data-do="more">More</button></div>' + opps(s) +
+    return '<div class="play' + (wide() ? ' wide' : '') + (s.fi ? ' real' : '') + '"><div class="top"><button data-do="home" aria-label="Home">‹</button><b>Turn ' + s.turn + '</b><span class="mut sm">' + s.life + ' life</span><span class="sp"></span>' + (s.over ? '' : HINTB) + (G.undo.length ? '<button data-do="undo">Undo</button>' : '') + '<button data-do="more">More</button></div>' + opps(s) +
       '<div class="news">' + (wide() ? '<p><b>' + esc(phase) + '</b></p>' + (s.fi ? mineNow() + recap([0, 1, 2]) : G.log.slice(-16).map(function (t) { return t[0] === '—' ? '<b>' + esc(t.replace(/—/g, '').trim()) + '</b>' : '<p>' + esc(t) + '</p>'; }).join('')) : s.ph === 'ot' ? '<b class="now">' + esc(phase) + '</b>' : esc(news || phase)) + '</div><div class="board">' + z + (s.bf.length ? '' : '<div class="empty">Tap a land in your hand to start.</div>') + '</div>' +
       '<div class="bar"><div class="mana">' + (mana - keep) + ' mana<small>' + (keep ? '+' + keep + ' saved' : s.ph === 'm1' && news ? 'before attacking' : s.ph === 'm2' ? 'after attacking' : 'ready') + '</small></div>' + bar + '</div>' +
       '<div class="hand">' + (top >= 0 ? '<button class="' + (L.some(function (a) { return a.f === 't'; }) ? 'act' : '') + '" data-do="topc" aria-label="Top of your library: ' + esc(C[top].n) + '">' + card(top) + '</button>' : '') +
@@ -277,10 +277,14 @@
       (l.setup.length ? '<h3>Putting it together</h3><ul>' + l.setup.map(function (t) { return '<li>' + esc(t.when) + ': ' + esc(t.what.map(function (w, i) { return i ? w.charAt(0).toLowerCase() + w.slice(1) : w; }).join(', then ')) + '.</li>'; }).join('') + '</ul>' : '') +
       '<h3>Then the loop</h3><ol>' + l.loop.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>' + (l.each ? '<p class="sm" style="margin:10px 0 0">You ' + (had ? 'had' : 'have') + ' ' + l.mana + ' mana a turn. Each lap needs ' + l.each + '.</p>' : '') + (l.watch ? '<h3>Watch out</h3><p style="margin:0">' + esc(l.watch) + '</p>' : '') + '</div>';
   }
+  var HINTB = '<button data-do="hint" class="hintb">Hint</button>';
+  /* Kefnet's hint is about his combos. Everything else, and any fight, gets where you stand and a push in the right direction. */
+  function comboHint() { var e = G.s.pend[0]; return !!D().combo && !(e && e.k === 'block') && G.s.ph !== 'cb'; }
+  function getHint(sh) { var g = seg(); ask({ cmd: 'hint', id: ++nid, start: plain(G.s), seg: g && !g.shut && !g.acts.length ? g.id : 0 }, function (r) { sh.got = r || { bad: 1 }; if (sh.play) sh.play = r || { wait: 0 }; if (sheet === sh) draw(); }); }
   function hintSheet() {
-    var h = sheet, o = '<h2>Hint</h2><p>' + esc(Z.nudge(G.s)) + '</p>';
+    var h = sheet, w = X.plan(G.s), o = '<h2>Hint</h2>' + (comboHint() ? '<p>' + esc(Z.nudge(G.s)) + '</p>' : (w ? '<p>' + esc(w) + '</p>' : '') + (h.play && h.play.steps ? '' : h.got ? h.got.nudge ? '<ul class="why">' + h.got.nudge.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<p class="mut">That couldn\'t be worked out.</p>' : h.play ? '' : '<p class="mut">Looking at your turn…</p>'));
     if (h.play) o += h.play.steps ? '<div class="cmp best"><h4><span>Do this</span></h4><ol>' + h.play.steps.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (h.play.more ? '<li class="mut">See what you drew, then decide</li>' : '') + '</ol></div><ul class="why">' + h.play.why.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>' : '<p class="mut">' + (h.play.wait ? 'Working it out…' : 'That couldn\'t be worked out.') + '</p>';
-    if (h.how) o += '<h2>' + esc(h.how.n) + '</h2>' + lesson(h.how); return show(o, '<div class="stack">' + (h.play ? '' : btn('hintplay', 'Show me the play', 'go')) + (h.how ? '' : btn('hinthow', 'How this combo works')) + btn('close', 'Close') + '</div>' + (h.play ? '' : '<p class="mut sm" style="margin:10px 0 0;text-align:center">If you look at the play, this turn won\'t count in your average.</p>'));
+    if (h.how) o += '<h2>' + esc(h.how.n) + '</h2>' + lesson(h.how); return show(o, '<div class="stack">' + (h.play ? '' : btn('hintplay', 'Show me the play', 'go')) + (h.how || !comboHint() ? '' : btn('hinthow', 'How this combo works')) + btn('close', 'Close') + '</div>' + (h.play ? '' : '<p class="mut sm" style="margin:10px 0 0;text-align:center">If you look at the play, this turn won\'t count in your average.</p>'));
   }
 
   // ---- after the turn
@@ -363,7 +367,15 @@
     if (from === 'h' && view === 'play' && !s.pend.length && canHold(s, k)) bs += btn('hold', held().indexOf(k) >= 0 ? 'Don\'t save it after all' : d.saves ? 'Keep mana for it on other turns' : 'Save for just before my next turn', '', k);
     var note = !acts.length && from && view === 'play' ? why(s, k, from) : ''; if (perm && M.isCreature(perm) && perm.sk && !(M.kws(s, perm) & 8)) note = 'New this turn, so it can\'t attack or tap yet.'; if (from === 'c' && s.tax) note += ' Costs ' + 2 * s.tax + ' more, because ' + D().sn + ' has left play before.';
     if (sheet && sheet.now) note = 'You saved this for now. Your next turn starts after this.'; else if (from === 'h' && view === 'play' && held().indexOf(k) >= 0 && s.ph !== 'ot') note = 'Saved. Tap End turn when you\'re done, and ' + (d.saves ? 'you can use it if someone goes after your creatures.' : 'it comes back up just before your next turn.');
-    return show('<div class="big">' + card(k) + '<div class="t"><h2>' + esc(d.n) + '</h2><p class="mut sm">' + esc(d.type.replace('—', '·')) + '<br>' + esc(costText(d)) + '</p><p>' + esc(d.tx || '') + '</p>' + (note ? '<p class="mut sm">' + esc(note) + '</p>' : '') + '</div></div>', '<div class="stack">' + bs + btn('close', 'Close') + '</div>');
+    var w = sheet && sheet.row, many1 = w && w.l.length > 1, copies = w && w.l[w.i].n > 1 ? ' <span class="mut plain">×' + w.l[w.i].n + '</span>' : '';
+    return show('<div class="big">' + card(k) + '<div class="t">' + (many1 ? '<p class="mut sm cnt">' + (w.i + 1) + ' of ' + w.l.length + '</p>' : '') + '<h2>' + esc(d.n) + copies + '</h2><p class="mut sm">' + esc(d.type.replace('—', '·')) + (d.ty & 1 ? '' : '<br>' + esc(costText(d))) + '</p><p>' + esc(d.tx || '') + '</p>' + (note ? '<p class="mut sm">' + esc(note) + '</p>' : '') + '</div></div>', '<div class="stack">' + bs + (many1 ? '<div class="flip">' + arrow(-1, w.i === 0) + btn('close', 'Close') + arrow(1, w.i === w.l.length - 1) + '</div>' : btn('close', 'Close')) + '</div>');
+  }
+  function arrow(d, off) { return '<button class="btn" data-do="flip" data-arg="' + d + '" aria-label="' + (d < 0 ? 'Previous' : 'Next') + ' card"' + (off ? ' disabled' : '') + '>' + (d < 0 ? '‹' : '›') + '</button>'; }
+  /* The cards beside the one you tapped: your hand, the opening hand, your table or an opponent's. Copies count once. */
+  var OPENS = { card: 1, topc: 1, zone: 1, perm: 1, cmd: 1, see: 1, foecard: 1 }, side = 0;
+  function rowOf(b) {
+    var box = OPENS[b.dataset.do] && b.closest('.hand,.seven,.board,.foe'), by = {}, l = []; if (!box) return null; function id(x) { return x.dataset.do + ' ' + (x.dataset.arg || ''); }
+    box.querySelectorAll('[data-do]').forEach(function (x) { if (!OPENS[x.dataset.do]) return; var e = by[id(x)]; if (e) e.n++; else l.push(by[id(x)] = { d: x.dataset.do, a: x.dataset.arg, n: 1 }); }); return { l: l, i: l.indexOf(by[id(b)]) };
   }
   function targetSheet(acts) {
     var s = G.s, xs = M.uniq(acts.map(function (a) { return a.x || 0; }));
@@ -384,7 +396,7 @@
     if (e.k === 'respond') { html += '<p class="mut">You have ' + many(M.manaLeft(s), 'mana').replace('manas', 'mana') + ' left.' + (L.length === 1 ? ' You have nothing to answer with.' : '') + '</p>'; }
     if (cards) { L.sort(function (a, b2) { return a.k === undefined ? -1 : b2.k === undefined ? 1 : byCost(a.k, b2.k); }); html += '<div class="stack" style="margin-bottom:10px">' + L.filter(function (a) { return a.k === undefined; }).map(b).join('') + '</div><div class="pick">' + L.filter(function (a) { return a.k !== undefined; }).map(function (a) { return '<button data-do="act" data-arg="' + esc(JSON.stringify(a)) + '">' + card(a.k) + esc(M.label(s, a)) + '</button>'; }).join('') + '</div>'; }
     else html += '<div class="stack">' + L.slice().sort(function (a, b2) { return (a.v === 'pass' ? 1 : 0) - (b2.v === 'pass' ? 1 : 0); }).map(b).join('') + '</div>';
-    return show(html, '<div class="row">' + (D().combo ? btn('hint', 'Hint') : '') + (G.undo.length ? btn('undo', 'Undo') : '') + btn('peek', 'Look at the table') + '</div>');
+    return show(html, '<div class="row">' + btn('hint', 'Hint') + (G.undo.length ? btn('undo', 'Undo') : '') + btn('peek', 'Look at the table') + '</div>');
   }
   function attackSheet() {
     var s = G.s, a = sheet.as, al = [0, 1, 2].filter(function (i) { return !s.opp[i].out; }), must = M.mustAttack(s).map(function (p) { return p.i; }), add = [0, 0, 0], n = 0, P = M.PLAY[s.deck];
@@ -394,7 +406,7 @@
       sheet.can.map(function (id) { var p = M.byId(s, id); return '<div class="atk">' + card(p.k) + '<div class="nm">' + esc(C[p.k].sn) + '<small>' + M.power(s, p) + '/' + M.tough(s, p) + (D().goal === 'poison' ? ', ' + (P.hitFor(s, p) || 'no') + ' poison' : (M.kws(s, p) & 2048) ? ', hits twice' : '') + '</small></div><div class="seg">' + (must.indexOf(id) < 0 ? '<button class="stay' + (a[id] < 0 ? ' on' : '') + '" data-do="aim" data-arg="' + id + ',-1">Stay</button>' : '') + al.map(function (i) { return '<button class="' + (a[id] === i ? 'on' : '') + '" data-do="aim" data-arg="' + id + ',' + i + '">' + M.OPP[i] + '</button>'; }).join('') + '</div></div>'; }).join('') +
       '<p class="sm" style="margin:12px 0 0">' + al.map(function (i) { return M.OPP[i] + ' ' + (D().goal === 'poison' ? s.opp[i].p + (add[i] ? ' → ' + (s.opp[i].p + add[i]) : '') : s.opp[i].l + (add[i] ? ' → ' + Math.max(0, s.opp[i].l - add[i]) : '')); }).join(' &nbsp; ') + (D().goal === 'poison' ? ' poison' : ' life') + '</p>', '<div class="row">' + btn('close', 'Back') + btn('doatk', poor ? 'You need ' + due + ' mana' : 'Attack with ' + n + (due ? ' for ' + due + ' mana' : ''), 'go', undefined, !n || poor) + '</div>');
   }
-  function sendSheet() { return show('<h2>Send results to Claude</h2><p>Paste the address Claude gave you. You only do this once on each device.</p><input id="addr" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="commander-results…" value="' + esc(sheet.was || '') + '" aria-label="Address">' + (sheet.bad ? '<p class="why2" style="margin-top:10px">That isn\'t the address. It starts with commander-results and ends with workers.dev.</p>' : '') + '<p class="mut sm" style="margin-top:10px">It sends every rated hand and turn, including the ones already saved here: the cards, your plays, the scores and a random device number. No name.</p>', '<div class="row">' + btn('close', 'Cancel') + btn('sendsave', 'Turn on', 'go') + '</div>'); }
+  function sendSheet() { return show('<h2>Send results to Claude</h2><p>Paste the address Claude gave you. On an iPhone or iPad, do this in the app on your Home Screen: Safari keeps its own settings, so it wouldn\'t count here.</p><input id="addr" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="commander-results…" value="' + esc(sheet.was || '') + '" aria-label="Address">' + (sheet.bad ? '<p class="why2" style="margin-top:10px">That isn\'t the address. It starts with commander-results and ends with workers.dev.</p>' : '') + '<p class="mut sm" style="margin-top:10px">It sends every rated hand and turn, including the ones already saved here: the cards, your plays, the scores and a random device number. No name.</p>', '<div class="row">' + btn('close', 'Cancel') + btn('sendsave', 'Turn on', 'go') + '</div>'); }
   function moreSheet() {
     var s = G.s; function names(a) { return a.length ? M.group(a.map(function (k) { return C[k].n; })) : 'Nothing'; }
     return show('<h2>This game</h2><p class="sm"><b>Graveyard</b><br><span class="mut">' + esc(names(s.grave)) + '</span></p>' + (s.exile.length ? '<p class="sm"><b>Exiled</b><br><span class="mut">' + esc(names(s.exile)) + '</span></p>' : '') + '<p class="sm"><b>Library</b><br><span class="mut">' + many(s.lib.length, 'card') + (s.kt ? '. Top card: ' + esc(C[s.lib[s.lib.length - 1]].n) : '') + '</span></p><h3>What happened</h3><div class="log">' + G.log.slice(-60).map(function (t) { return t[0] === '—' ? '<b>' + esc(t.replace(/—/g, '').trim()) + '</b>' : esc(t) + '<br>'; }).join('') + '</div>',
@@ -412,7 +424,8 @@
     else if (view === 'play' && G.s.fi && G.s.ph === 'cb' && !sheet) { o = clashSheet(); kind = 'cb'; }
     else if (sheet && sheet.t !== 'peek') { kind = sheet.t + (sheet.a === undefined ? '' : sheet.a); o = sheet.t === 'foe' ? foeSheet(sheet.i) : sheet.t === 'hint' ? hintSheet() : sheet.t === 'lesson' ? show('<h2>' + esc(sheet.l.n) + '</h2><p class="mut">The combo you\'re closest to.</p>' + lesson(sheet.l)) : sheet.t === 'card' ? cardSheet(sheet.k, sheet.from, sheet.perm ? M.byId(G.s, sheet.perm) : null) : sheet.t === 'targets' ? targetSheet(sheet.acts) : sheet.t === 'attack' ? attackSheet() : sheet.t === 'send' ? sendSheet() : moreSheet(); }
     else if (sheet && view === 'play') o = '<div style="position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:12;max-width:528px;margin:0 auto">' + btn('close', 'Back to the choice', 'go') + '</div>';
-    $('over').className = was === kind ? 'still' : ''; $('over').innerHTML = o; $('over').dataset.k = kind; document.documentElement.style.background = (o && !big()) || view === 'play' ? 'var(--pan)' : 'var(--bg)'; if (o && was === kind && (inner = document.querySelector('.sheet .in'))) inner.scrollTop = sy;
+    $('over').className = was === kind ? 'still' : ''; $('over').innerHTML = o; $('over').dataset.k = kind; document.documentElement.style.background = (o && !big()) || view === 'play' ? 'var(--pan)' : 'var(--bg)'; if (o && was === kind && (inner = document.querySelector('.sheet .in'))) inner.scrollTop = side ? 0 : sy;
+    if (side && (inner = document.querySelector('.sheet .big'))) inner.classList.add(side > 0 ? 'fromr' : 'froml'); side = 0;
   }
 
   var DO = {
@@ -420,11 +433,12 @@
     deck: function (a) { set.deck = a; store('cp-set', set); }, sendsw: function () { if (set.send && set.addr) set.send = 0; else if (set.addr) set.send = 1; else { sheet = { t: 'send' }; return; } store('cp-set', set); sendSet(); R.send(); },
     sendsave: function () { var u = R.address(($('addr') || {}).value); if (!u) { sheet = { t: 'send', bad: 1, was: ($('addr') || {}).value }; return; } set.addr = u; set.send = 1; store('cp-set', set); sendSet(); sheet = null; R.send(); },
     screen: function (x) { set.scr = x; sevenW = 0; store('cp-set', set); }, quiet: function (a) { set.q = +a; store('cp-set', set); }, trouble: function () { set.tr = set.tr ? 0 : 1; store('cp-set', set); }, 'new': function () { newGame(); }, quick: quickStart,
-    hint: function () { G.hint = Math.max(G.hint | 0, 1); sheet = { t: 'hint' }; save(); }, hinthow: function () { sheet.how = Z.lesson(G.s); }, building: function () { sheet = { t: 'lesson', l: Z.lesson(G.s) }; }, claim: function () { record(); rec(G.s, { t: 'claim' }); over(); },
-    hintplay: function () { G.hint = 2; save(); var sh = sheet; sh.play = { wait: 1 }; ask({ cmd: 'hint', id: ++nid, start: plain(G.s) }, function (r) { sh.play = r || { wait: 0 }; if (sheet === sh) draw(); }); },
+    hint: function () { G.hint = Math.max(G.hint | 0, 1); sheet = { t: 'hint' }; save(); if (!comboHint()) getHint(sheet); }, hinthow: function () { sheet.how = Z.lesson(G.s); }, building: function () { sheet = { t: 'lesson', l: Z.lesson(G.s) }; }, claim: function () { record(); rec(G.s, { t: 'claim' }); over(); },
+    hintplay: function () { G.hint = 2; save(); var sh = sheet; if (sh.got && sh.got.steps) { sh.play = sh.got; return; } sh.play = { wait: 1 }; if (!comboHint()) { if (sh.got) getHint(sh); return; } ask({ cmd: 'hint', id: ++nid, start: plain(G.s) }, function (r) { sh.play = r || { wait: 0 }; if (sheet === sh) draw(); }); },
     habdeck: function (a) { habDeck = a; }, habmode: function (a) { habMode = +a; }, habits: function () { view = 'habits'; copied = ''; }, copynew: function () { copy(fresh()); }, copyall: function () { copy(R.list); },
     keep: function () { handPick(true); }, mull: function () { handPick(false); }, handon: handOn, bottom: function (a) { bottom(M.legal(G.s)[+a]); },
     qkeep: function () { quickPick(true); }, qmull: function () { quickPick(false); }, qnext: quickNext,
+    flip: function (a) { var w = sheet && sheet.row, i = w ? w.i + +a : -1; if (!w || !w.l[i]) return; DO[w.l[i].d](w.l[i].a); sheet.row = { l: w.l, i: i }; side = +a; },
     see: function (a) { sheet = { t: 'card', k: +a }; }, card: function (a) { sheet = { t: 'card', k: +a, from: 'h' }; }, cmd: function () { sheet = { t: 'card', k: M.DECKS[G.s.deck].cmd, from: 'c' }; }, topc: function () { sheet = { t: 'card', k: G.s.lib[G.s.lib.length - 1], from: 't' }; },
     zone: function (a) { a = a.split(','); sheet = { t: 'card', k: +a[0], from: a[1] }; }, perm: function (a) { var p = M.byId(G.s, +a); sheet = { t: 'card', k: p.k, perm: p.i }; }, targets: function (a) { sheet = { t: 'targets', acts: JSON.parse(a) }; },
     hold: function (a) { var k = +a, h = held(); G.hold = h.indexOf(k) >= 0 ? h.filter(function (c) { return c !== k; }) : h.concat([k]); sheet = null; save(); },
@@ -441,8 +455,29 @@
   function revive() { G.segs.forEach(function (g) { if (g.res || jobs[g.id]) return; g.id = ++nid; if (g.shut) shut(g); else ask({ cmd: 'look', id: g.id, start: g.start }); }); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-do]'); if (!b || b.disabled) return; var f = DO[b.dataset.do]; if (!f) return; if (b.dataset.do !== 'restart') sure = 0;
-    f(b.dataset.arg); draw();
+    var w = rowOf(b); f(b.dataset.arg); if (w && sheet && sheet.t === 'card') sheet.row = w; draw();
   });
+  // Swipe through the cards; the card follows the finger, and a swipe never counts as a tap. Fingers go through touch events:
+  // with the CSS way (touch-action) Chrome loses a quick tap right after a swipe.
+  (function () {
+    var p = null, o = $('over'), swiped = 0; function row() { return sheet && sheet.t === 'card' && sheet.row && sheet.row.l.length > 1 ? sheet.row : null; } function big1() { return o.querySelector('.sheet .big'); } function back() { var g = big1(); if (g) { g.style.transition = 'transform .15s'; g.style.transform = ''; } }
+    function start(x, y, at, el) { p = row() && el.closest('.sheet') ? { x: x, y: y, at: at, on: 0 } : null; }
+    function move(x, y) { // true: this is a swipe, so the page must not scroll
+      if (!p) return false; var w = row(), dx = x - p.x, dy = y - p.y, g = big1(); if (!w || !g) { p = null; return false; }
+      if (!p.on) { if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { p = null; return false; } if (Math.abs(dx) < 8) return false; p.on = 1; } g.style.transition = 'none'; g.style.transform = 'translateX(' + Math.round(dx * (w.l[w.i + (dx < 0 ? 1 : -1)] ? 0.9 : 0.2)) + 'px)'; return true;
+    }
+    function end(x, at) {
+      var q = p, w = row(), dx = q ? x - q.x : 0, d = dx < 0 ? 1 : -1; p = null; if (!q || !q.on) return false; swiped = 1; setTimeout(function () { swiped = 0; }, 30);
+      if (w && w.l[w.i + d] && (Math.abs(dx) > 60 || (Math.abs(dx) > 25 && at - q.at < 250))) { DO.flip(d); draw(); } else back(); return true;
+    }
+    function stop() { if (p && p.on) back(); p = null; }
+    o.addEventListener('touchstart', function (e) { if (e.touches.length > 1) return stop(); start(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp, e.target); }, { passive: true });
+    o.addEventListener('touchmove', function (e) { if (move(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
+    o.addEventListener('touchend', function (e) { if (end(e.changedTouches[0].clientX, e.timeStamp) && e.cancelable) e.preventDefault(); }, { passive: false }); o.addEventListener('touchcancel', stop);
+    o.addEventListener('mousedown', function (e) { if (!e.button) start(e.clientX, e.clientY, e.timeStamp, e.target); }); addEventListener('mousemove', function (e) { if (p) move(e.clientX, e.clientY); }); addEventListener('mouseup', function (e) { end(e.clientX, e.timeStamp); });
+    document.addEventListener('click', function (e) { if (swiped) { e.stopPropagation(); e.preventDefault(); } }, true);
+    addEventListener('keydown', function (e) { if (row() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { DO.flip(e.key === 'ArrowLeft' ? -1 : 1); draw(); } });
+  })();
   var sized; addEventListener('resize', function () { clearTimeout(sized); sized = setTimeout(function () { sevenW = 0; if (shape !== big() + '' + wide()) draw(); else fit(); }, 80); });
   if (G && (G.v !== 1 || !G.s || !M.DECKS[G.s.deck])) G = null;
   if (G) try { // a game saved by an older version: fill in what it didn't know about

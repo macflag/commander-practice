@@ -93,7 +93,7 @@ p{margin:0 0 10px}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:560px;margin:0 auto;background:var(--pan);border-radius:20px 20px 0 0;max-height:88dvh;display:flex;flex-direction:column;padding-bottom:var(--sb,env(safe-area-inset-bottom))}
 .sheet .in{overflow-y:auto;padding:18px 16px 8px;-webkit-overflow-scrolling:touch}
 .sheet .ft{padding:8px 16px 14px}
-.big{display:flex;gap:14px}.big .card{width:50%;flex:none;align-self:flex-start}.big .t{min-width:0}
+.sheet .in{overflow-x:hidden}.flip{display:flex;gap:10px}.flip>:first-child,.flip>:last-child{width:64px;flex:none;font-size:26px;line-height:1;padding:4px 0 8px}.hh{display:flex;justify-content:space-between;align-items:center}.hh .hintb{font-size:16px;font-weight:600;color:var(--go);padding:6px 2px 6px 16px}.big .cnt{margin:0 0 4px}.big{display:flex;gap:14px}.big .card{width:50%;flex:none;align-self:flex-start}.big .t{min-width:0}
 .lesson{background:var(--pan2);border-radius:var(--r);padding:14px;margin:0 0 14px}.sheet .lesson{background:none;padding:0;margin:0}.lesson h3{margin:14px 0 4px}.lesson h3:first-child{margin-top:0}.lesson ul,.lesson ol{margin:0;padding-left:20px}.lesson li{margin:5px 0}.lesson .have{list-style:none;padding:0}.lesson .have li{display:flex;gap:10px;align-items:baseline}.lesson .have b{flex:none;width:18px;text-align:center;color:var(--go)}.lesson .have .no b{color:var(--warn)}.lesson .have span{color:var(--mut)}
 .see{display:flex;justify-content:center;margin:0 0 14px}.see .card{width:min(210px,52%)}.xl .see .card{width:min(300px,40%)}
 .seg.wide3{margin-bottom:14px}.seg.wide3 button{flex:1}
@@ -130,16 +130,16 @@ input{font:16px/1.3 inherit;font-size:16px;width:100%;min-height:50px;padding:10
 .xl .perm em{font-size:14px}.xl .perm .tag{font-size:17px;line-height:26px;border-radius:13px;padding:0 9px}.xl .perm .pt{font-size:18px;line-height:26px;padding:0 9px;bottom:22px}.xl .card span{font-size:15px}
 .xl .news{font-size:16px}.xl .opp small{font-size:15px}.xl .opp .n{font-size:18px}.xl .opp .pips u{height:12px}
 .xl .bar{padding:12px 20px}.xl .bar .btn{min-height:56px}
-.play.wide{grid-template-columns:minmax(0,1fr) clamp(280px,22vw,400px);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:'board top' 'board opps' 'board news' 'hand bar'}
+.play.wide{grid-template-columns:minmax(0,1fr) clamp(290px,22vw,400px);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:'board top' 'board opps' 'board news' 'hand bar'}
 .wide .opps{flex-direction:column;padding:0 14px 12px}.wide .opp{flex:none}.wide .news{overflow-y:auto;padding:0 16px 12px}.wide .news p{margin:0 0 5px}.wide .news b{display:block;color:var(--tx);margin:8px 0 4px}
 .wide .bar{flex-wrap:wrap;align-content:flex-end;border-top:0;background:none;padding:12px 14px 20px}.wide .bar .mana{width:100%;font-size:22px}.wide .bar .btn{width:auto;flex:1}
 .wide .board,.wide .hand{border-right:1px solid var(--line)}
-.play.wide.real{grid-template-areas:'opps top' 'opps news' 'board news' 'hand bar';grid-template-rows:58px auto minmax(0,1fr) auto}.wide.real .news .sm{font-size:15px;margin-bottom:9px}.wide.real .news .sm b{display:inline;margin:0}.wide.real .opps{flex-direction:row;padding:12px 20px 8px;border-right:1px solid var(--line)}.wide.real .opp{flex:1}.wide.real>.top{align-self:start}
+.play.wide.real{grid-template-areas:'opps top' 'opps news' 'board news' 'hand bar';grid-template-rows:58px auto minmax(0,1fr) auto}.wide.real .news .sm{font-size:15px;margin-bottom:9px}.wide.real .news .sm b{display:inline;margin:0}.wide.real .opps{flex-direction:row;padding:12px 20px 8px;border-right:1px solid var(--line)}.wide.real .opp{flex:1}.wide.real>.top{align-self:start}.top b,.top span{white-space:nowrap}.wide>.top{gap:2px;padding:6px 8px}.wide>.top button{min-width:0;padding:0 6px;font-size:16px}.wide>.top b{margin-right:4px;font-size:17px}
 .xl .sheet{inset:0;margin:auto;width:min(900px,94vw);max-width:none;height:fit-content;max-height:92dvh;border-radius:20px;padding-bottom:0}
 .xl .sheet .in{padding:24px 24px 10px}.xl .sheet .ft{padding:10px 24px 22px}
 .xl .big{gap:24px}.xl .big .card{width:min(380px,46%)}.xl .pick{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}.xl .pick button{font-size:15px}
 .xl .atk .card{width:84px}.xl .atk .nm{font-size:18px}.xl .seg button{min-width:72px;min-height:48px;font-size:17px}
-@media (prefers-reduced-motion:no-preference){:not(.still)>.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.4}}}
+@media (prefers-reduced-motion:no-preference){:not(.still)>.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.4}}.fromr{animation:fr .16s ease-out}.froml{animation:fl .16s ease-out}@keyframes fr{from{transform:translateX(70px);opacity:.3}}@keyframes fl{from{transform:translateX(-70px);opacity:.3}}}
 </style>
 </head>
 <body>
