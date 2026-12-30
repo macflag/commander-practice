@@ -17,7 +17,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   R.open = function () {
     if (typeof indexedDB === 'undefined') { R.ready = true; return Promise.resolve(R.list); }
     var o = indexedDB.open('commander-practice', 1); o.onupgradeneeded = function () { o.result.createObjectStore('results', { keyPath: 'n', autoIncrement: true }); };
-    return req(o).then(function (d) { db = d; return req(db.transaction('results').objectStore('results').getAll()); }).then(function (l) { var early = R.list; R.list = l; R.ready = true; early.forEach(R.add); return R.list; }, function () { R.ready = true; R.failed = true; return R.list; });
+    return req(o).then(function (d) { db = d; return req(db.transaction('results').objectStore('results').getAll()); }).then(function (l) { var early = R.list; R.list = l.map(R.fresh); R.ready = true; early.forEach(R.add); return R.list; }, function () { R.ready = true; R.failed = true; return R.list; });
   };
   R.add = function (r) { r.at = r.at || Date.now(); R.list.push(r); if (!db) return Promise.resolve(r); var t = db.transaction('results', 'readwrite'); return req(t.objectStore('results').add(r)).then(function (n) { r.n = n; R.send(); return r; }, function () { R.failed = true; return r; }); };
   R.update = function (rs) { if (!db) return Promise.resolve(); var s = db.transaction('results', 'readwrite').objectStore('results'); return Promise.all(rs.filter(function (r) { return r.n; }).map(function (r) { return req(s.put(r)); })); };
@@ -35,6 +35,9 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       var done = l.filter(function (r) { return j.ok.indexOf(r.n) >= 0; }); done.forEach(function (r) { r.sent = 1; }); S.trouble = ''; again = again || (done.length > 0 && R.waiting().length > 0); return R.update(done);
     }).catch(function (e) { S.trouble = /enough for today/.test(e.message) ? 'The daily limit is reached. The rest goes tomorrow.' : 'Couldn\'t reach it. It tries again by itself.'; again = false; }).then(function () { clearTimeout(t); busy = false; R.changed(); if (again) { again = false; return R.send(); } });
   };
+
+  /* Results against real opponents from before the gentler scale (Dec 30, 2026) are shown on it. The same numbers as X.score in explain.js. */
+  R.fresh = function (r) { if (r.fi && typeof r.loss === 'number' && (r.kind === 'turn' || r.kind === 'hand' || r.kind === 'quick')) r.score = Math.max(1, Math.min(100, Math.round(100 * Math.exp(-r.loss / 2.5)))); return r; };
 
   // ---- habits
   function avg(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : 0; }

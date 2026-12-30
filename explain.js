@@ -4,7 +4,8 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
 (function (M) {
   var C = M.CARDS, B = M.BRAIN, X = M.EXPLAIN = {};
 
-  X.score = function (loss) { return Math.max(1, Math.min(100, Math.round(100 * Math.exp(-loss / 0.9)))); };
+  /* Against real opponents (fi) one wrong attack late in the game can cost 30 games in 100, so the scale is gentler there. results.js has the same numbers. */
+  X.score = function (loss, fi) { return Math.max(1, Math.min(100, Math.round(100 * Math.exp(-loss / (fi ? 2.5 : 0.9))))); };
   X.word = function (score) { return score >= 97 ? 'Best play' : score >= 88 ? 'Very good' : score >= 75 ? 'Good' : score >= 55 ? 'OK' : 'You missed something'; };
   /* fi: the opponents fight back, so a loss is counted in games: 1 is ten in a hundred. */
   X.cost = function (loss, fi) { if (fi) return loss < 0.03 ? '' : 'Costs you about ' + (loss < 0.15 ? 'one game' : Math.round(loss * 10) + ' games') + ' in a hundred.'; return loss < 0.03 ? '' : loss < 0.12 ? 'Costs you almost nothing.' : loss < 0.3 ? 'Makes the win about a quarter of a turn later, on average.' : loss < 0.65 ? 'Makes the win about half a turn later, on average.' : loss < 1.25 ? 'Makes the win about a turn later, on average.' : 'Makes the win about ' + Math.round(loss) + ' turns later, on average.'; };
@@ -62,6 +63,8 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       if (!usedSave.length && yourSave.length) return out('save', (evt.ev === 'big' ? 'That spell' : 'That one') + ' wasn\'t worth the card. Save ' + C[yourSave[0]].n + ' for a bigger moment.');
       if (usedSave.length && yourSave.length) return out('save', C[usedSave[0]].n + ' was the better answer here.');
     }
+    function found(p) { return p.acts.filter(function (a, i) { var e = p.states[i].pend[0]; return a.t === 'ch' && a.k !== undefined && e && e.k === 'find'; }); }
+    var fb = found(best), fy = found(you); if (fy.length && fb.length > fy.length && you.acts.some(function (a, i) { var e = you.states[i].pend[0]; return a.v === 'none' && e && e.k === 'find'; })) { var other = fb.filter(function (a) { return !fy.some(function (z) { return z.k === a.k; }); })[0]; add('find', 'You could take ' + (NUM[fb.length] || fb.length) + ', and you took ' + NUM[fy.length] + '. ' + (other ? C[other.k].n + ' was free.' : '')); }
     if (rb.won && !ry.won) add('win', 'It wins the game this turn.');
     else for (i = 0; i < 3; i++) if (rb.out[i] && !ry.out[i] && ry.out.filter(Boolean).length < rb.out.filter(Boolean).length) { add('knock', 'It knocks ' + M.OPP[i] + ' out this turn.'); break; }
     if (b.land !== null && y.land === null && start.hand.some(function (k) { return C[k].ty & 1; }) && !start.ld) add('land', 'You had a land to play. Skipping one leaves you a mana short every turn after.');
@@ -147,8 +150,8 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   };
   X.hint = function (an) { var s = an.start, best = B.path(an.best), l = M.legal(s), first = JSON.stringify(best.acts[0]), rest = l.filter(function (a) { return a.t === 'end' || a.t === 'next' || a.v === 'no' || a.v === 'n' || a.v === 'pass'; }).concat(l.slice().reverse()).filter(function (a) { return a.t !== 'atk' && JSON.stringify(a) !== first; }), why = [], last = best.acts[best.acts.length - 1]; if (rest.length) { try { why = X.reasons(s, best, { acts: [rest[0]], states: [s] }).why; } catch (e) { why = []; } } why = why.map(function (w) { return w.indexOf('You had a land') === 0 ? 'Play your land first. Missing one costs you mana every turn after.' : w; }); return { nudge: X.nudge(an), steps: labels(best), more: last.t !== 'end' && last.t !== 'next' && !result(best).won, why: why }; };
   /* Everything the page shows about one stretch of play. s is the position just before the last action. */
-  X.stretch = function (an, you) {
-    var last = you.acts.length - 1, j = B.judge(an, you.states[last], you.acts[last]), loss = j.raw < Math.max(0.03, 2 * j.se) ? 0 : j.raw;
+  X.stretch = function (an, you, o) {
+    var last = you.acts.length - 1, j = B.judge(an, you.states[last], you.acts[last], o), loss = j.raw < Math.max(0.03, 2 * j.se) ? 0 : j.raw;
     // of the lines that are just as good, show the one closest to what the player did
     var mine = {}; you.acts.forEach(function (a) { mine[JSON.stringify(a)] = 1; });
     var top = an.best, like = -1; an.kept.forEach(function (l) { if (l.n < an.kept[0].n || B.mean(l) - B.mean(an.best) > 0.015) return; var p = B.path(l), n = 0; p.acts.forEach(function (a) { n += mine[JSON.stringify(a)] ? 1 : -0.3; }); if (n > like) { like = n; top = l; } });
@@ -158,7 +161,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       var end = M.clone(best.states[best.states.length - 1]); if (la.t !== 'end' && la.t !== 'next') { M.reshuffleUnseen(end, 4242); M.apply(end, la); } lesson = M.COMBO.lesson(an.start, end.over ? M.COMBO.best(an.start).id : M.COMBO.best(end).id);
       y.why = ['This was a step toward the ' + lesson.n + '.'].concat(y.why).slice(0, 3); y.kinds = ['combo'].concat(y.kinds).slice(0, 3);
     }
-    return { loss: loss, se: j.se, you: labels(you), best: labels(best), why: y.why, kinds: y.kinds, missed: y.missed, lesson: lesson, more: sees, gainYou: gain(you, an.start), gainBest: gain(best, an.start), tried: an.count, ph: an.start.ph, ev: an.start.pend.length && (an.start.pend[0].k === 'respond' || an.start.pend[0].k === 'block') ? M.ask(an.start) : '', fi: an.start.fi, odds: an.start.fi ? Math.max(0, Math.min(100, Math.round(100 - 10 * B.mean(an.best)))) : null };
+    return { loss: loss, se: j.se, you: labels(you), best: labels(best), why: y.why, kinds: y.kinds, missed: y.missed, lesson: lesson, more: sees, gainYou: gain(you, an.start), gainBest: gain(best, an.start), tried: an.count, ph: an.start.ph, ev: an.start.pend.length && (an.start.pend[0].k === 'respond' || an.start.pend[0].k === 'block') ? M.ask(an.start) : '', fi: an.start.fi, odds: an.start.fi ? Math.max(0, Math.min(100, Math.round(100 - 10 * Math.min(j.best, j.you)))) : null };
   };
 
   // ---- opening hands
@@ -169,7 +172,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     var right = d <= 0, close = Math.abs(d) < Math.max(0.15, 2 * v.se), loss = kept === right || close ? 0 : Math.abs(d), better = 0;
     H.q.forEach(function (q) { if (v.mean < q) better++; });
     var inTen = Math.max(0, Math.min(10, Math.round(better / (H.q.length) * 10)));
-    return { keep: right, close: close, loss: loss, score: X.score(loss), value: v.mean, next: next, se: v.se, inTen: inTen, why: (M.PLAY[s.deck].handWhy ? M.PLAY[s.deck].handWhy(s) : X.handWhy(s, right, close)), first: s.mul === 0 };
+    return { keep: right, close: close, loss: loss, score: X.score(loss, s.fi), value: v.mean, next: next, se: v.se, inTen: inTen, why: (M.PLAY[s.deck].handWhy ? M.PLAY[s.deck].handWhy(s) : X.handWhy(s, right, close)), first: s.mul === 0 };
   };
   X.handWhy = function (s, keep) {
     var h = s.hand.map(function (k) { return C[k]; }), lands = h.filter(function (d) { return d.ty & 1; }), green = lands.filter(function (d) { return d.mm & 16; }), r = [];

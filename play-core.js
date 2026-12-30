@@ -42,14 +42,21 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
       var a = M.byId(s, id), w = M.worthOf(s, a), b = null, bv = must.indexOf(id) >= 0 ? -99 : 0.25; s.opp.forEach(function (o, j) { if (o.out) return; var v = X.attackValue(s, [[id, j]]) + (10 - Math.min(10, o.l / 4)) * 0.02 + o.p * 0.06, bl = o.bf.filter(function (q) { return F.canBlock(s, q, a); }).length; void bl; void w; if (v > bv) { bv = v; b = j; } }); if (b !== null) out.push([id, b]);
     }); return out;
   };
+  /* The same attack with fewer going at players who ask for mana, until you can pay. The rest go at somebody else. */
+  X.cheaper = function (s, as) {
+    as = as.slice(); while (!affordable(s, as)) {
+      var w = -1, wv = 1e9; as.forEach(function (a, i) { if (!M.F.tax(s, a[1])) return; var v = X.attackValue(s, [a]); if (v < wv) { wv = v; w = i; } }); if (w < 0) return as; var id = as[w][0], b = null, bv = -1e9;
+      s.opp.forEach(function (o, j) { if (o.out || M.F.tax(s, j)) return; var v = X.attackValue(s, as.map(function (a, i) { return i === w ? [id, j] : a; })); if (v > bv) { bv = v; b = j; } }); if (b === null || bv < X.attackValue(s, as.filter(function (a, i) { return i !== w; }))) as.splice(w, 1); else as[w] = [id, b];
+    } return as;
+  };
   X.pickAttack = function (s, ids, split) {
-    var must = M.mustAttack(s).map(function (p) { return p.i; }), l = [], b = null, bv = must.length ? -1e9 : 0.3, a = X.spread(s, ids); if (a.length) l.push(a); l.push(split(s, ids, true)); if (a.length && a.length < ids.length) l.push(split(s, a.map(function (x) { return x[0]; }), true));
+    var must = M.mustAttack(s).map(function (p) { return p.i; }), l = [], b = null, bv = must.length ? -1e9 : 0.3, a = X.spread(s, ids); if (a.length) l.push(a); l.push(split(s, ids, true)); if (a.length && a.length < ids.length) l.push(split(s, a.map(function (x) { return x[0]; }), true)); l.slice().forEach(function (as) { if (as && as.length && !affordable(s, as)) l.push(X.cheaper(s, as)); });
     l.forEach(function (as) { if (!as || !as.length || !affordable(s, as) || must.some(function (i) { return !as.some(function (x) { return x[0] === i; }); })) return; var v = X.attackValue(s, as); if (v > bv) { bv = v; b = as; } }); if (!b && must.length) b = [0, 1, 2].filter(function (j) { return !s.opp[j].out; }).map(function (j) { return must.map(function (i) { return [i, j]; }); }).filter(function (as) { return affordable(s, as); })[0] || null; return b;
   };
   /* The attacks worth comparing for the coach. */
   X.attacks = function (s, ids, split) {
     var l = [], seen = {}, a = X.spread(s, ids), must = M.mustAttack(s).map(function (p) { return p.i; }); function add(as) { if (!as || !as.length || !affordable(s, as) || must.some(function (i) { return !as.some(function (x) { return x[0] === i; }); })) return; var q = as.slice().sort(function (x, y) { return x[0] - y[0]; }).join('|'); if (seen[q]) return; seen[q] = 1; l.push([X.attackValue(s, as), as]); }
-    add(a); split(s, ids).forEach(add); if (a.length && a.length < ids.length) split(s, a.map(function (x) { return x[0]; })).forEach(add); if (a.length > 1) a.forEach(function (x) { add(a.filter(function (y) { return y !== x; })); }); a.forEach(function (x) { add([x]); }); ids.forEach(function (id) { if (!a.some(function (x) { return x[0] === id; })) s.opp.forEach(function (o, j) { if (!o.out) add(a.concat([[id, j]])); }); });
+    add(a); if (a.length && !affordable(s, a)) add(X.cheaper(s, a)); split(s, ids).forEach(add); if (a.length && a.length < ids.length) split(s, a.map(function (x) { return x[0]; })).forEach(add); if (a.length > 1) a.forEach(function (x) { add(a.filter(function (y) { return y !== x; })); }); a.forEach(function (x) { add([x]); }); ids.forEach(function (id) { if (!a.some(function (x) { return x[0] === id; })) s.opp.forEach(function (o, j) { if (!o.out) add(a.concat([[id, j]])); }); });
     l.sort(function (x, y) { return y[0] - x[0]; }); return l.slice(0, 14).map(function (x) { return x[1]; });
   };
   function removal() { if (!KILL) { KILL = {}; ['Beast Within', 'Swords to Plowshares', 'Path to Exile', 'Pongify', 'Rapid Hybridization', 'Boseiju, Who Endures', 'Cyclonic Rift'].forEach(function (n) { KILL[M.K[n]] = 1; }); } return KILL; }

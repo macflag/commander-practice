@@ -10,9 +10,9 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
      auto: no need to ask when there is only one kind to find. any: the same name may be taken twice. */
   M.search = function (s, o) { s.pend.push(Object.assign({ k: 'find', got: [], left: 1 }, o)); };
   M.PEND.find = {
-    ask: function (s, e) { return e.ask; },
+    ask: function (s, e) { if (!e.got.length) return e.ask; var g = M.group(e.got.map(function (x) { return C[x].n; })); return e.any ? e.ask + ' Chosen: ' + g + '.' : e.ask.split(':')[0] + ': you have ' + g + '. You can take ' + (e.left === 1 ? 'one more.' : e.left + ' more.'); },
     opts: function (s, e) {
-      var o = []; M.uniq(s.lib.slice().sort(function (a, b) { return a - b; })).forEach(function (x) { if (!FILT[e.ok](C[x]) || (e.max !== undefined && C[x].c.tot > e.max)) return; if (!e.any && (e.got.indexOf(x) >= 0 || (e.got.length && x < e.got[e.got.length - 1]))) return; if (e.to === 'bf' && C[x].shock) o.push({ k: x, pay: 1 }, { k: x, pay: 0 }); else o.push({ k: x }); });
+      var o = []; M.uniq(s.lib.slice().sort(function (a, b) { return a - b; })).forEach(function (x) { if (!FILT[e.ok](C[x]) || (e.max !== undefined && C[x].c.tot > e.max)) return; if (!e.any && e.got.indexOf(x) >= 0) return; if (e.to === 'bf' && C[x].shock) o.push({ k: x, pay: 1 }, { k: x, pay: 0 }); else o.push({ k: x }); });
       return e.auto && o.length && !(e.may && s.kt) ? o : o.concat([{ v: 'none' }]); // may: you can leave a top card you know where it is
     },
     skip: function (s, e) { if (!e.auto) return false; var o = this.opts(s, e); if (o.length > 1) return false; this.go(s, e, o[0]); return true; },

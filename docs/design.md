@@ -33,6 +33,15 @@ they are in danger, and block to win a fight or to stay alive. Ann holds up mana
 - *Time.* The worker gives each look a few seconds (`patience` in `app.js`): most for the first part of a turn, less for later
   ones. When there are more lines than time, `hurry` in `brain.js`
   drops two thirds of them each round. Without a time limit the answer is always the same, which the tests rely on.
+- *Scores.* Each turn starts at 100 and is judged from the board as it is; earlier turns don't count again. The cost is how many
+  games in 100 the play gives away, added up over the parts of the turn, never more than 100. Real games use a gentler scale
+  (`X.score(loss, 1)`) than quiet ones; results saved before that are shown on it (`R.fresh`).
+- *Finishing your turn.* When a part ends halfway through a turn, trials used to let the quick player finish it, and its mistakes
+  were charged to you: casting a card first cost a whole game even if you then won. Before charging, `B.rest` now checks
+  whether the best play can still be made, uses the look at the next part, and lets the coach finish the turn. About two seconds at most.
+- *Paying to attack.* The quick player used to stay home if its favorite target asked for mana it didn't have
+  (Windborn Muse, Ghostly Prison). `X.cheaper` sends the ones it can't pay for at somebody else.
+- *Taking two.* A search for two cards offers every card for the second pick. Only the coach skips the same pair in the other order.
 - *News.* A planned line stops at anything the player can't foresee, counted in `s.saw`: a new card, each step of an
   opponent's turn, and every spell that somebody could stop, whether they do or not.
 - *Results* from the two kinds are kept apart on the habits page.

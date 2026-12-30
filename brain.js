@@ -36,7 +36,10 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     return s.ph + s.went + s.ld + s.cz + s.tax + s.rev + '.' + s.used.map(function (i) { var p = M.byId(s, i); return p ? p.k + 'o' + p.o : 'x'; }).sort().join('_') + '.' + (s.gone.length ? 'g' + s.gone.map(function (p) { return p.k; }).sort().join('_') : '') + (s.oi || '') + (s.fog || '') + (s.blk ? JSON.stringify(s.blk) : '') + (s.inc ? 'i' + s.inc.i + s.inc.a.join('_') : '') + '.' + s.xt + '.' + s.tide + '.' + s.sc + (s.dr.length ? 'd' : '') + '|' + (s.imp.length ? s.imp.slice().sort().join(',') : '') + (s.fore.length ? 'f' + s.fore.join(';') : '') + '|' + s.life + '|' + s.hand.slice().sort().join(',') + '|' + bf + '|' + s.opp.map(function (o) { return o.out ? 'x' : o.p + '/' + o.l + '/' + o.bf.map(function (p) { return p.k + '.' + p.tp + (p.c || '') + (p.m ? 'm' + p.m : '') + (p.at ? 'a' : ''); }).sort().join(';') + (o.hand.length || ''); }).join(',') + '|' + s.pool.join('') + '|' + s.grave.slice().sort().join(',') + '|' + s.lib.slice(s.lib.length - s.kt).join(',') + '|' + (raw ? JSON.stringify([s.pend, s.atk]) : '');
   }
   function actKey(a) { return a.t === 'atk' ? 'atk' + JSON.stringify(a.as.slice().sort(function (x, y) { return x[0] - y[0]; })) : JSON.stringify(a); }
-  function leafKey(s, a) { return key(s) + '>' + actKey(a); }
+  function leafKey(s, a) {
+    var e = s.pend[0], l; if (e && e.k === 'find' && !e.any && a.k !== undefined && e.got.length && a.k < e.got[e.got.length - 1]) { l = e.got.concat([a.k]).sort(function (x, y) { return x - y; }); a = Object.assign({}, a, { k: l.pop() }); s = Object.assign({}, s, { pend: [Object.assign({}, e, { got: l })].concat(s.pend.slice(1)) }); } // the same cards found in another order
+    return key(s) + '>' + actKey(a);
+  }
 
   // ---- every sensible line from here to the next new card or the end of the turn
   function moves(s) {
@@ -51,6 +54,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       } else if (P.worthTrying(s, a)) out.push(a);
     });
     if (s.pend.length && s.pend[0].k === 'find' && out.length > 1 && !s.pend[0].may) out = out.filter(function (a) { return a.v !== 'none'; });
+    if (s.pend.length && s.pend[0].k === 'find' && !s.pend[0].any && s.pend[0].got.length) { var gl = s.pend[0].got[s.pend[0].got.length - 1], up = out.filter(function (a) { return a.k === undefined || a.k > gl; }); out = up.length ? up : L.filter(function (a) { return a.v === 'none'; }); } // each pair in one order only
     if (s.pend.length && out.length > 14) { // long lists (tutors): the most useful ones
       var x = P.look(s); out.sort(function (a, b) { return (b.k === undefined ? 0 : P.worth(s, b.k, x)) - (a.k === undefined ? 0 : P.worth(s, a.k, x)); }); out = out.slice(0, 14);
     }
@@ -116,14 +120,36 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     var top = l[0]; l.forEach(function (x) { if (x.n === top.n && mean(x) - mean(l[0]) < 0.015 && (x.win > top.win || (x.win === top.win && size(x) < size(top)))) top = x; });
     return { start: start, best: top, kept: l, all: r.list, count: r.list.length, nodes: r.nodes, cut: r.cut, base: base };
   };
-  /* How much slower is what the player did? s is the position just before their last action a. */
-  B.judge = function (an, s, a) {
+  /* As much of a plan as can still be done from position s: where it ends, or nothing. */
+  function follow(s, plan) {
+    var t = M.clone(s), last = null; for (var i = 0; i < plan.length; i++) {
+      var a = plan[i], js = JSON.stringify(a), at, L = M.legal(t); if (a.t === 'atk') { at = L.filter(function (x) { return x.t === 'atk'; })[0]; if (!at || !M.canPayAttack(t, a.as) || !a.as.every(function (x) { return at.can.indexOf(x[0]) >= 0 && !t.opp[x[1]].out; })) continue; } else if (!L.some(function (x) { return JSON.stringify(x) === js; })) continue;
+      var r = shows(t, a); last = { s: t, a: a, win: r.win }; if (r.end) return last; t = r.t;
+    } return last;
+  }
+  /* The rest of the turn after action a, if it showed something new while you still had plays: how much better does the coach finish it than the quick player?
+     Without this you'd be charged for the quick player's mistakes. next: the look at what really came up, if there is one. plan: the best play from before, which may still be possible. ms: about how long it may take. */
+  B.rest = function (s, a, o, deep) {
+    o = o || {}; var till = o.ms ? Date.now() + o.ms : 0, by = {}, l = [], open = 0, N = 24, i, sum = 0, w = 0, v = 0; if (a.t === 'end' || a.t === 'next' || s.ph === 'ot' || s.ph === 'xt') return { gain: 0, se: 0 };
+    for (i = 0; i < N; i++) { var t = M.clone(s); M.reshuffleUnseen(t, 3000017 + i * 7919); M.apply(t, a); if (t.over || t.turn !== s.turn || t.ph === 'ot' || t.ph === 'xt') continue; open++; var kk = key(t); if (!by[kk]) l.push(by[kk] = { t: t, n: 0, key: kk }); by[kk].n++; }
+    if (!open) return { gain: 0, se: 0 }; var nk = o.next && key(o.next.start); if (nk && !by[nk]) { l.push({ t: o.next.start, n: 1, key: nk }); open++; N++; } l.sort(function (x, y) { return (y.key === nk) - (x.key === nk) || y.n - x.n; }); var most = Math.min(l.length, deep ? 2 : till ? 4 : 5);
+    for (i = 0; i < most; i++) {
+      if (till && i && Date.now() > till) break; var g = l[i], left = till ? Math.max(150, (till - Date.now()) / (most - i)) : 0, still = o.plan ? follow(g.t, o.plan) : null, b = still && still.win ? still : (g.key === nk ? o.next : B.analyze(g.t, 0.3, left * 0.6)).best, d = 0, d2 = 0, n = !i && !deep ? 200 : 60, j;
+      for (j = 0; j < n; j++) { var x = B.trial(g.t, null, 5000011 + j * 7919) - B.trial(b.s, b.a, 5000011 + j * 7919); d += x; d2 += x * x; if (till && j > 18 && Date.now() > till) { n = j + 1; break; } }
+      d /= n; var more_ = b !== still && (deep || 0) < 3 ? B.rest(b.s, b.a, { ms: left * 0.3 }, (deep || 0) + 1) : { gain: 0, se: 0 }; if (still && b !== still) { var z = 0; for (j = 0; j < n; j++) z += B.trial(g.t, null, 5000011 + j * 7919) - B.trial(still.s, still.a, 5000011 + j * 7919); if (z / n > d + more_.gain) { d = z / n; more_ = { gain: 0, se: 0 }; } } sum += g.n * Math.max(0, d + more_.gain); v += g.n * g.n * (Math.max(0, d2 / n - d * d) / n + more_.se * more_.se); w += g.n;
+    }
+    return { gain: open / N * sum / w, se: open / N * Math.sqrt(v) / w };
+  };
+  /* How much slower is what the player did? s is the position just before their last action a. o: see B.rest. */
+  B.judge = function (an, s, a, o) {
     var lk = leafKey(s, a), you = null; an.all.forEach(function (x) { if (x.key === lk) you = x; });
     if (!you) you = { s: s, a: a, key: lk, sum: 0, n: 0 };
     var b = an.best, n = Math.max(b.n, you.n, 60); more(b, n, an.base); more(you, n, an.base);
     var d = 0, d2 = 0; for (var i = 0; i < n; i++) { var x = you.vals[i] - b.vals[i]; d += x; d2 += x * x; }
     var m = d / n, se = Math.sqrt(Math.max(0, d2 / n - m * m) / n);
-    return { loss: Math.max(0, m), raw: m, se: se, same: you === b, you: mean(you), best: mean(b), n: n };
+    var yours = mean(you); if (you !== b && m >= Math.max(0.03, 2 * se)) { var r = B.rest(s, a, Object.assign({ plan: path(b).acts }, o)); m -= r.gain; yours -= r.gain; se = Math.sqrt(se * se + r.se * r.se); } // only when there's something to charge for
+    if (an.start.fi) m = Math.min(m, Math.max(0, 10 - mean(b))); // nobody can lose more games than they'd have won
+    return { loss: Math.max(0, m), raw: m, se: se, same: you === b, you: yours, best: mean(b), n: n };
   };
   B.path = path; B.key = key; B.leafKey = leafKey; B.lines = lines; B.shows = shows;
 

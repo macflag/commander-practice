@@ -70,7 +70,7 @@
   /* Once every part of a turn is rated, keep it. Each try is kept; only the first counts. */
   function logTurn() {
     if (!G || !G.fin || !G.segs.length || G.segs.some(function (g) { return !g.res; })) return; var id = G.start.turn + '.' + G.tries; if (G.kept === id) return; G.kept = id; save();
-    var s = G.start, l = total(); R.add({ kind: 'turn', game: G.gid, deck: s.deck, tr: s.tr, fi: s.fi | 0, turn: s.turn, redo: G.tries, hint: G.hint | 0, score: X.score(l), loss: +l.toFixed(3), hand: names(s.hand), table: s.bf.length ? names(s.bf.map(function (p) { return p.k; })) : '', life: s.life, poison: s.opp.map(function (o, i) { return M.OPP[i] + ' ' + (o.out ? 'out' : D().goal === 'poison' ? o.p : o.l + ' life'); }).join(', '),
+    var s = G.start, l = total(); R.add({ kind: 'turn', game: G.gid, deck: s.deck, tr: s.tr, fi: s.fi | 0, turn: s.turn, redo: G.tries, hint: G.hint | 0, score: X.score(l, s.fi), loss: +l.toFixed(3), hand: names(s.hand), table: s.bf.length ? names(s.bf.map(function (p) { return p.k; })) : '', life: s.life, poison: s.opp.map(function (o, i) { return M.OPP[i] + ' ' + (o.out ? 'out' : D().goal === 'poison' ? o.p : o.l + ' life'); }).join(', '),
       parts: G.segs.map(function (g) { var r = g.res; return { you: r.you, best: r.loss > 0 ? r.best : [], why: r.why, kinds: r.kinds || [], missed: r.missed || [], loss: +r.loss.toFixed(3), combo: r.lesson ? r.lesson.n : '', more: r.more, ev: r.ev || '', err: r.err ? 1 : 0 }; }) });
   }
   function logHand(kind, s, kept, r) { R.add({ kind: kind, game: kind === 'hand' ? G.gid : '', deck: s.deck, tr: s.tr, fi: s.fi | 0, hand: names(s.hand.slice().sort(byCost)), lands: landsIn(s.hand), mul: s.mul, kept: kept, keep: r.keep, close: r.close, score: r.score, loss: +r.loss.toFixed(3), inTen: r.inTen, why: r.why }); }
@@ -87,7 +87,8 @@
   function openSeg() { var g = { id: ++nid, start: plain(G.s), acts: [], states: [], shut: 0, res: null, before: G.news.slice(-3) }; G.segs.push(g); ask({ cmd: 'look', id: g.id, start: g.start, ms: patience(G.segs.length) }); }
   /* How long the coach may think about part n of a turn, in ms: less for later parts, and less when it's still busy with earlier ones. */
   var busyTill = 0; function patience(n) { var now = Date.now(), lag = Math.max(0, busyTill - now), ms = [9000, 5000, 3000, 2200][n - 1] || 1600; if (lag > 1500) ms = Math.max(1000, ms - lag / 2); busyTill = now + lag + ms; return Math.round(ms); }
-  function shut(g) { g.shut = 1; ask({ cmd: 'rate', id: g.id, start: g.start, you: { acts: g.acts, states: g.states } }, function (r, err) { g.res = r || { loss: 0, you: [], best: [], why: [], err: err || 1 }; save(); logTurn(); if (view === 'review') draw(); }); }
+  /* next: the part of the turn that follows. The coach has looked at it by then, so it knows what you could still do. */
+  function shut(g, next) { g.shut = 1; var ms = 2000; if (next) { var now = Date.now(); if (busyTill - now > 4000) ms = 700; busyTill = Math.max(now, busyTill) + ms; } ask({ cmd: 'rate', id: g.id, start: g.start, you: { acts: g.acts, states: g.states }, next: next ? next.id : 0, ms: ms }, function (r, err) { g.res = r || { loss: 0, you: [], best: [], why: [], err: err || 1 }; save(); logTurn(); if (view === 'review') draw(); }); }
   function rec(s, a) { s.log = []; M.apply(s, a); var l = s.log; s.log = null; G.log = G.log.concat(l); G.news = l; }
   /* Cards the player has saved for other people's turns. Their mana is set aside, not locked. */
   function held() { return (G.hold || []).filter(function (k) { return G.s.hand.indexOf(k) >= 0; }); }
@@ -107,7 +108,7 @@
     if (a.t === 'next') { g.acts.push(a); g.states.push(plain(s)); shut(g); finish(); return; }
     G.undo.push({ s: plain(s), n: g.acts.length, log: G.log.length });
     g.acts.push(a); g.states.push(plain(s)); rec(s, a);
-    if (s.saw !== w || s.over || a.t === 'end') { shut(g); G.undo = []; if (s.over || (s.ph === 'xt' && !s.pend.length)) { finish(); return; } if (s.ph !== 'ot' || s.pend.length || windowOpen(s)) openSeg(); else { finish(); return; } }
+    if (s.saw !== w || s.over || a.t === 'end') { G.undo = []; if (s.over || (s.ph === 'xt' && !s.pend.length) || !(s.ph !== 'ot' || s.pend.length || windowOpen(s))) { shut(g); finish(); return; } openSeg(); shut(g, seg()); }
     else if ((s.ph === 'xt' || s.ph === 'ot') && !s.pend.length && !windowOpen(s)) { g.acts.push({ t: 'next' }); g.states.push(plain(s)); shut(g); finish(); return; }
     if (s.fi && s.ph === 'cb' && !s.pend.length && !Object.keys(s.blk || {}).length && M.legal(s).length === 1) { go({ t: 'dmg' }); return; }
     keepHeld(); bringUp(); save(); draw();
@@ -115,9 +116,9 @@
   function finish() { G.fin = 1; G.undo = []; view = 'review'; sheet = null; save(); draw(); }
   function undo() { var u = G.undo.pop(), g = seg(); if (!u) return; G.s = u.s; g.acts.length = u.n; g.states.length = u.n; G.log.length = u.log; G.news = []; save(); draw(); }
   function redo() { record(); G.fin = 0; G.s = plain(G.start); G.segs = []; G.undo = []; G.tries++; G.hold = []; G.news = ['Same cards, same turn. Try again.']; openSeg(); view = 'play'; save(); draw(); }
-  function total() { return G.segs.reduce(function (n, g) { return n + (g.res ? g.res.loss : 0); }, 0); }
+  function total() { var l = G.segs.reduce(function (n, g) { return n + (g.res ? g.res.loss : 0); }, 0); return G.s.fi ? Math.min(10, l) : l; } // 10 is every game there is
   /* Only the first try at a turn counts. */
-  function record() { if (G.hist.length && G.hist[G.hist.length - 1].t === G.start.turn) return; var l = total(); G.hist.push({ t: G.start.turn, l: +l.toFixed(3), s: X.score(l), h: G.hint > 1 ? 1 : 0 }); }
+  function record() { if (G.hist.length && G.hist[G.hist.length - 1].t === G.start.turn) return; var l = total(); G.hist.push({ t: G.start.turn, l: +l.toFixed(3), s: X.score(l, G.s.fi), h: G.hint > 1 ? 1 : 0 }); }
   function nextTurn() {
     record(); if (G.s.over) { over(); return; }
     rec(G.s, { t: 'next' }); if (G.s.over) { over(); return; } turnBegins(); save(); draw();
@@ -291,7 +292,7 @@
   function review() {
     var wait = G.segs.some(function (g) { return g.shut && !g.res; }), s = G.s, o = head('Turn ' + s.turn) + '<div class="scroll text">';
     if (wait) return o + '<div class="wait">Playing your turn forward…<br><span class="sm">This takes a few seconds.</span></div></div>';
-    var l = total(), sc = X.score(l), bad = G.segs.filter(function (g) { return g.res && g.res.loss > 0; }), tried = Math.max.apply(null, G.segs.map(function (g) { return g.res ? g.res.tried || 1 : 1; }));
+    var l = total(), sc = X.score(l, s.fi), bad = G.segs.filter(function (g) { return g.res && g.res.loss > 0; }), tried = Math.max.apply(null, G.segs.map(function (g) { return g.res ? g.res.tried || 1 : 1; }));
     if (G.segs.some(function (g) { return g.res && g.res.err; })) o += '<p class="mut">Part of this turn couldn\'t be rated.</p>';
     o += '<div class="rate">' + ring(sc) + '<div><h2>' + (l === 0 ? (tried > 1 ? 'Best play' : 'Only one play') : X.word(sc)) + '</h2><div class="mut sm">' + (l === 0 ? (tried > 1 ? 'Nothing beat it. The coach compared ' + tried + ' ways to play this.' : 'There was nothing else to do.') : X.cost(l, s.fi)) + '</div></div></div>'; var od = s.fi && G.segs[0].res && G.segs[0].res.odds; if (od !== undefined && od !== false && od !== null && s.over === 0) o += '<p class="sm mut">From where you started this turn, the best play wins about ' + od + ' games in 100.</p>';
     if (!bad.length) { var y = []; G.segs.forEach(function (g) { y = y.concat(g.res.you); }); o += list('You', y, '', null); }
@@ -484,6 +485,7 @@
     G.s = M.clone(G.s); if (G.start) G.start = M.clone(G.start); (G.undo || []).forEach(function (u) { u.s = M.clone(u.s); }); (G.segs || []).forEach(function (g) { g.start = M.clone(g.start); g.states = g.states.map(M.clone); });
   } catch (e) { G = null; }
   draw();
+  if (G && G.s && G.s.fi) G.hist.forEach(function (h) { h.s = X.score(h.l, 1); }); // a game begun before the gentler scale
   R.open().then(function () { moveOld(); R.send(); if (view === 'home') draw(); }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(function () { return caches.open('commander-pics'); }).then(function (c) { // keep every picture on the phone, one at a time
     var l = Object.keys(M.PICS), i = 0, miss = 0;
