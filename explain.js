@@ -20,10 +20,12 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   function gain(p, start) { var l = p.acts[p.acts.length - 1].t; if (l !== 'end' && l !== 'next' && !p.acts.some(function (a) { return a.t === 'atk'; })) return null; return result(p).p - start.opp.reduce(function (n, o) { return n + done(start, o); }, 0); }
   /* How far along an opponent is: poison given, or damage dealt. */
   function done(s, o) { return M.DECKS[s.deck].goal === 'poison' ? (o.out ? 10 : Math.min(10, o.p)) : 40 - (o.out ? 0 : Math.max(0, Math.min(40, o.l))); }
-  /* What the last action of a line leaves behind: who is out and how far along the others are. */
+  /* What the last action of a line leaves behind. When they fight back, End turn runs straight on into their turns, and so does a choice made during them. What they do to each other isn't yours: stop before it. */
+  function left(p) { var i = p.acts.length - 1, a = p.acts[i].t, t = M.clone(p.states[i]); M.reshuffleUnseen(t, 4242); if (a !== 'next' && !(t.fi && (a === 'end' || (t.ph === 'ot' && t.pend.length)))) M.apply(t, p.acts[i]); return t; }
+  X.left = left;
+  /* Who is out and how far along the others are. */
   function result(p) {
-    var i = p.acts.length - 1, t = M.clone(p.states[i]); M.reshuffleUnseen(t, 4242); if (p.acts[i].t !== 'next') M.apply(t, p.acts[i]);
-    return { p: t.opp.reduce(function (n, o) { return n + done(t, o); }, 0), out: t.opp.map(function (o) { return !!o.out; }), won: t.over > 0 };
+    var t = left(p); return { p: t.opp.reduce(function (n, o) { return n + done(t, o); }, 0), out: t.opp.map(function (o) { return !!o.out; }), won: t.over > 0 };
   }
   function used(p) {
     var u = { cast: {}, land: null, ab: {}, atk: null, castAt: {}, atkAt: -1, target: {} };
@@ -109,6 +111,51 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     return { why: r.slice(0, 3), kinds: kinds.slice(0, 3), missed: missed.slice(0, 4) };
   };
 
+  // ---- the numbers behind the reasons, all read from the table. An app with its own words (o.say in stretch) doesn't get them.
+  var COLOR = ['white', 'blue', 'black', 'red', 'green'];
+  function isAre(l) { return l.length > 1 || /^\d/.test(M.group(l)); }
+  function namesAt(s, a, j) { return Object.keys(a).filter(function (id) { return a[id] === j; }).map(function (id) { return M.byId(s, +id); }).filter(Boolean); }
+  /* Who this line puts out, from what to what. The attack gets the credit only when nothing else added to it. by: the creatures that got through. */
+  function outs(start, p) {
+    var t = left(p), u = used(p), d = -1, o = []; p.acts.forEach(function (a, i) { if (a.t === 'dmg' && i > u.atkAt && d < 0) d = i; });
+    start.opp.forEach(function (b, j) {
+      var z = t.opp[j]; if (b.out || !z.out) return; var k = z.p >= 10 ? 'p' : z.l <= 0 ? 'l' : ''; if (!k) return; var by = [];
+      if (u.atk) { var s0 = p.states[u.atkAt], s1 = p.states[u.atkAt + 1], s2 = p.states[(d < 0 ? u.atkAt : d) + 1] || t; if (s0.opp[j][k] === b[k] && s2.opp[j][k] === z[k]) by = namesAt(s0, u.atk, j).filter(function (q) { return !(s1 && s1.blk && (s1.blk[q.i] || []).length) || (M.kws(s0, q) & M.KW.TR); }); }
+      o.push({ j: j, by: by, t: b[k] + (k === 'p' ? ' poison to ' + z.p : ' life to 0') });
+    }); return o;
+  }
+  function putsOut(x) { var l = x.by.map(function (p) { return C[p.k].sn; }); return (l.length ? M.group(l) + (isAre(l) ? ' take ' : ' takes ') + M.OPP[x.j] + ' from ' : M.OPP[x.j] + ' goes from ') + x.t + '.'; }
+  /* You sent more at someone than it took. */
+  function enough(best, you, l) {
+    var b = used(best), y = used(you), o = ''; if (b.atk && y.atk) l.forEach(function (x) { if (o || !x.by.length) return; var mine = namesAt(you.states[y.atkAt], y.atk, x.j).map(function (p) { return p.i; }), need = namesAt(best.states[b.atkAt], b.atk, x.j); if (mine.length > need.length && need.every(function (p) { return mine.indexOf(p.i) >= 0; })) { var n = need.map(function (p) { return C[p.k].sn; }); o = M.group(n) + (isAre(n) ? ' are' : ' alone is') + ' enough for ' + M.OPP[x.j] + '.'; } }); return o;
+  }
+  function took(p, k) { var i = used(p).cast[k], s = p.states[i], a = p.acts[i].act || p.acts[i], c = M.castCost(s, a.k, a.f || 'h', a).tot, m = M.manaLeft(s); return c > 0 && c <= m && !a.alt ? c + ' of your ' + m + ' mana' : ''; }
+  function colors(k) { return [0, 1, 2, 3, 4].filter(function (q) { return C[k].mm & (1 << q); }); }
+  function landWhy(best, you) {
+    var b = used(best).land, y = used(you).land, s, have = 0, d = C[b], x; if (d.mm === undefined) return ''; best.acts.forEach(function (a, i) { if (a.t === 'land') s = best.states[i]; }); s.bf.forEach(function (p) { if (C[p.k].ty & 1) have |= C[p.k].mm || 0; });
+    x = colors(b).filter(function (q) { return !(have & (1 << q)) && !(C[y].mm & (1 << q)); }); if (x.length && C[y].mm !== undefined) return 'It makes ' + M.group(x.map(function (q) { return COLOR[q]; })) + ', and you couldn\'t make any yet.';
+    if (d.why) return d.why; if (!colors(b).length && (x = /^Makes one colorless mana\. (.+)$/.exec(d.tx || ''))) return x[1].replace(/^Or /, '').replace(/^./, function (c) { return c.toUpperCase(); }); return colors(b).length && !colors(y).length ? 'It makes ' + M.group(colors(b).map(function (q) { return COLOR[q]; })) + ' mana, and ' + C[y].sn + ' doesn\'t.' : '';
+  }
+  X.numbers = function (start, best, you, r) {
+    var b = used(best), y = used(you), o = outs(start, best), gone = left(you).opp.map(function (z) { return !!z.out; }), psn = M.DECKS[start.deck].goal === 'poison', nth = 0, ended = you.acts[you.acts.length - 1].t === 'end', endY = you.states[you.states.length - 1], extra = Object.keys(y.cast).filter(function (k) { return b.cast[k] === undefined; });
+    return r.why.map(function (w, i) {
+      var add = '', k, x, l;
+      switch (r.kinds[i]) {
+        case 'win': add = o.slice(0, 2).map(putsOut).join(' '); break;
+        case 'knock': l = o.filter(function (z) { return !gone[z.j]; }); x = l.filter(function (z) { return w.indexOf(M.OPP[z.j]) >= 0; })[0]; if (x) add = putsOut(x) + ' ' + enough(best, you, o); break;
+        case 'cast':
+          if (nth++) break; k = M.K[r.missed[0]]; if (k === undefined) break;
+          if (ended && !endY.pend.length && (x = M.legal(endY).filter(function (a) { return a.t === 'cast' && a.k === k && !a.alt; })[0])) { l = M.castCost(endY, k, x.f || 'h', x).tot; if (l > 0 && !C[k].xx) add = 'You ended the turn with ' + M.manaLeft(endY) + ' mana left, and it costs ' + l + '.'; }
+          else if (extra.length && (x = took(you, extra[0]))) add = 'You spent ' + x + ' on ' + C[extra[0]].sn + '.'; break;
+        case 'wait': if (extra.length && (x = took(you, extra[0]))) add = 'It took ' + x + '.'; break;
+        case 'attack':
+          if (!b.atk) break; var s = best.states[b.atkAt], bl = start.fi ? blockOf(s, b.atk) : {}, n = 0; Object.keys(b.atk).forEach(function (id) { var p = M.byId(s, +id); if (p && (!y.atk || y.atk[id] === undefined) && !bl[id] && start.bf.some(function (q) { return q.i === p.i; })) n += M.PLAY[start.deck].hitFor(s, p); }); if (n > 0) add = 'That\'s ' + n + ' more ' + (psn ? 'poison.' : 'damage.'); break;
+        case 'home': w = w.replace(/( can attack you for \d+)\.$/, '$1, and you have ' + start.life + ' life.'); break;
+        case 'landpick': if (/ was the better land here: it gives you/.test(w) && (x = landWhy(best, you))) w = w.replace(/: it gives you.*$/, '. ' + x); break;
+      }
+      return (w + ' ' + add).trim();
+    });
+  };
   /* The actions of a line, with what they were about, for spotting combo steps. */
   function notes(p) { return p.acts.map(function (a, i) { var o = Object.assign({}, a), s = p.states[i], q; if (a.act) o = Object.assign({}, a.act); if (o.t === 'ch' && s.pend.length) o.pk = s.pend[0].k; if (o.t === 'ab' && (q = M.byId(s, o.p))) o.x0k = q.k; return o; }); }
   /* A hint: the best play from here, and why it beats doing nothing. */
@@ -156,7 +203,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     var mine = {}; you.acts.forEach(function (a) { mine[JSON.stringify(a)] = 1; });
     var top = an.best, like = -1; an.kept.forEach(function (l) { if (l.n < an.kept[0].n || B.mean(l) - B.mean(an.best) > 0.015) return; var p = B.path(l), n = 0; p.acts.forEach(function (a) { n += mine[JSON.stringify(a)] ? 1 : -0.3; }); if (n > like) { like = n; top = l; } });
     var best = B.path(top), la = best.acts[best.acts.length - 1], sees = la.t !== 'end' && la.t !== 'next' && !result(best).won;
-    var y = loss ? X.reasons(an.start, best, you) : { why: [], kinds: [], missed: [] }, lesson = null;
+    var y = loss ? X.reasons(an.start, best, you) : { why: [], kinds: [], missed: [] }, lesson = null; if (loss && !(o && o.say)) y.why = X.numbers(an.start, best, you, y);
     if (loss && M.COMBO && M.DECKS[an.start.deck].combo && M.COMBO.missed(an.start, notes(best), notes(you))) { // a step of a combo was there and wasn't taken
       var end = M.clone(best.states[best.states.length - 1]); if (la.t !== 'end' && la.t !== 'next') { M.reshuffleUnseen(end, 4242); M.apply(end, la); } lesson = M.COMBO.lesson(an.start, end.over ? M.COMBO.best(an.start).id : M.COMBO.best(end).id);
       y.why = ['This was a step toward the ' + lesson.n + '.'].concat(y.why).slice(0, 3); y.kinds = ['combo'].concat(y.kinds).slice(0, 3);

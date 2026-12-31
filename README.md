@@ -31,7 +31,7 @@ has been opened with one. On an iPad or a computer it uses the whole window; the
 - `docs/design.md` how it works, what is simplified, and how to add a deck.
 
 **Test:** `node --test tests/`, then `DECK=kefnet node tests/browser.js play 7 1` (0 quiet, 1 with trouble, 2 real opponents), `node tests/browser.js save`,
-`results`, `send`, `combo`, `hint` and `swipe` with the local server running. Run both after any change.
+`results`, `send`, `combo`, `hint`, `lesson` and `swipe` with the local server running. Run both after any change.
 `SIZE=1920x970` in front plays at another screen size, and `node tests/browser.js shots <folder> 440x863 1180x800` saves
 pictures of every screen and checks that nothing is cut off. `node tests/browser.js offline <address>` checks that it opens with no network. **Try it locally:** `node tools/serve.js`, then http://localhost:8123.
 For Bunny Practice: `node tests/bunny-browser.js quiet`, `why`, `weak`, `cards`, `late`, `first`, `pages`, `oops`, `play three 0.3 150` (sometimes pressing the wrong thing)

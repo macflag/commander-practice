@@ -42,6 +42,12 @@ they are in danger, and block to win a fight or to stay alive. Ann holds up mana
 - *Paying to attack.* The quick player used to stay home if its favorite target asked for mana it didn't have
   (Windborn Muse, Ghostly Prison). `X.cheaper` sends the ones it can't pay for at somebody else.
 - *Taking two.* A search for two cards offers every card for the second pick. Only the coach skips the same pair in the other order.
+- *Whose doing it is.* End turn runs straight on into the opponents' turns, and so does a choice made during them. `left` in `explain.js`
+  stops before that, so a player knocked out by another opponent is never called your knockout and their damage isn't in your total.
+- *Numbers.* `X.numbers` adds the figures to each reason: who takes whom from what to what, when fewer attackers were enough, mana left over or
+  spent elsewhere, what a land would have done. An app that passes `say` to `X.stretch` (Bunny Practice) gets the plain reasons instead.
+- *The lesson.* `R.lesson` in `results.js` picks the turn that cost the most and the mistake that came up on more than one turn, for the end of a
+  game. Each kind of mistake needs a line in `R.TIPS`. `tests/why.test.js` covers all of this.
 - *News.* A planned line stops at anything the player can't foresee, counted in `s.saw`: a new card, each step of an
   opponent's turn, and every spell that somebody could stop, whether they do or not.
 - *Results* from the two kinds are kept apart on the habits page.

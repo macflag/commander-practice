@@ -316,9 +316,14 @@
     return o + '</div><div class="foot">' + btn('redo', 'Redo the turn') + (lp ? btn('claim', 'Show the loop and win', 'go') : '') + btn('nextturn', s.over ? 'See the game' : s.ph === 'xt' ? 'Extra turn' : 'Turn ' + (s.turn + 1), lp ? '' : 'go') + '</div>';
   }
   function list(t, a, cls, gain, more) { return '<div class="cmp ' + cls + '"><h4><span>' + t + '</span>' + (gain ? '<span>' + gain + (D().goal === 'poison' ? ' poison' : ' damage') + '</span>' : '') + '</h4><ol>' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (more ? '<li class="mut">See what you drew, then decide</li>' : '') + '</ol></div>'; }
+  /* What this game teaches: the costliest turn, both plays side by side, and what came up more than once. */
+  function lessonOf(l) {
+    var p = l.part, o = '<h3>Turn ' + l.turn + ' cost you the most</h3><p class="mut sm">' + X.cost(l.loss, G.s.fi) + (p.ev ? ' ' + esc(p.ev) : '') + '</p><div class="pair">' + list('Best', p.best, 'best', 0, p.more) + list('You', p.you, '') + '</div><ul class="why">' + p.why.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>';
+    return o + (l.often ? '<h3>What came up most</h3><p><b>' + esc(l.often.label) + '</b>, on ' + l.often.n + ' turns. ' + esc(l.often.tip) + '</p>' : '');
+  }
   function overView() {
-    var h = G.hist, low = h.slice().sort(function (a, b) { return a.s - b.s; })[0];
-    return head('Game over') + '<div class="scroll text"><div class="rate">' + ring(average(h)) + '<div><h2>' + (G.s.over > 0 ? 'You won on turn ' + G.s.over + (M.when(G.s) < G.s.over ? ', round ' + M.when(G.s) : '') : 'You lost' + (G.s.fi ? ' in round ' + M.when(G.s) : '')) + '</h2><div class="mut sm">Average rating per turn.' + (low && low.s < 97 ? ' Turn ' + low.t + ' cost you the most.' : '') + '</div></div></div><table class="hist"><tr><th>Turn</th><th></th><th>Rating</th></tr>' +
+    var les = R.lesson(R.list.filter(function (r) { return r.game === G.gid; })), h = G.hist, low = h.slice().sort(function (a, b) { return a.s - b.s; })[0];
+    return head('Game over') + '<div class="scroll text"><div class="rate">' + ring(average(h)) + '<div><h2>' + (G.s.over > 0 ? 'You won on turn ' + G.s.over + (M.when(G.s) < G.s.over ? ', round ' + M.when(G.s) : '') : 'You lost' + (G.s.fi ? ' in round ' + M.when(G.s) : '')) + '</h2><div class="mut sm">Average rating per turn.' + (!les && low && low.s < 97 ? ' Turn ' + low.t + ' cost you the most.' : '') + '</div></div></div>' + (les ? lessonOf(les) + '<h3>Every turn</h3>' : '') + '<table class="hist"><tr><th>Turn</th><th></th><th>Rating</th></tr>' +
       G.hands.map(function (x) { return '<tr><td>Opening hand</td><td class="mut">' + (x.kept ? 'Kept' : 'New hand') + '</td><td>' + x.s + '</td></tr>'; }).join('') + h.map(function (x) { return '<tr><td>' + x.t + '</td><td class="mut">' + X.word(x.s) + '</td><td>' + x.s + '</td></tr>'; }).join('') + '</table><p></p><div class="row">' + btn('home', 'Home') + btn('new', 'New game', 'go') + '</div></div>';
   }
 

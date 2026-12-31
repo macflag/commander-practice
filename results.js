@@ -12,6 +12,15 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     use: 'Used a card the wrong way', order: 'Right cards, wrong order', who: 'Attacked the wrong player', find: 'Searched for the wrong card', choice: 'Gave the weaker answer to a question', other: 'Small differences'
   };
 
+  /* What to do about it, said at the end of a game. */
+  R.TIPS = {
+    combo: 'Before you end your turn, check which pieces you have and what finds the next one.', win: 'Start every turn by adding up what your attackers can do, and compare it with what each player has left.', knock: 'Before you attack, work out the fewest creatures that finish each player. The rest can go at someone else.',
+    land: 'Play your land before anything else, unless you\'re about to draw.', landpick: 'Look at what you want to cast next turn, and play the land that pays for it.', attack: 'For each creature at home, ask who could block it. If nobody wants to, it should attack.', home: 'Before you attack, count what could hit you back, and keep enough at home.',
+    block: 'For each block, ask two things: does yours live, and does theirs die?', hold: 'Leave the mana for one protection spell before you spend the rest.', save: 'Keep your answers for what would really set you back.', cast: 'Before you spend your mana, compare every way to use all of it.', wait: 'Before you cast something, ask what it does this turn. If nothing, there may be a better use for the mana.',
+    ability: 'Before you end your turn, look over your side of the table for anything you haven\'t used.', aim: 'Before you pick a target, check what each one would do for you.', use: 'When a card has more than one use, ask which one matters right now.', order: 'Cast what helps the rest of the turn first, then the rest.', who: 'Pick who to attack by who is closest to being out, and who can block.',
+    find: 'When you search, think about what wins soonest from here.', choice: 'When the app asks something, think one turn ahead before you answer.'
+  };
+
   // ---- the database
   function req(r) { return new Promise(function (ok, no) { r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
   R.open = function () {
@@ -63,6 +72,15 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       byTurn: Object.keys(by).map(function (k) { return { turn: by[k].turn, n: by[k].n, avg: Math.round(by[k].sum / by[k].n) }; }).sort(function (a, b) { return a.turn - b.turn; }),
       hands: { n: hands.length, right: hands.filter(function (h) { return !(h.loss > 0); }).length, keptWeak: hands.filter(function (h) { return h.loss > 0 && h.kept; }).length, sentGood: hands.filter(function (h) { return h.loss > 0 && !h.kept; }).length, byLands: Object.keys(lands).map(function (k) { return lands[k]; }).sort(function (a, b) { return a.lands - b.lands; }) }
     };
+  };
+
+  /* One game's lesson: the turn that cost the most, and the mistake that came up in more than one turn. Null when there's nothing to say. */
+  R.lesson = function (list) {
+    var by = {}, often = null, top = null; list.filter(function (r) { return r.kind === 'turn' && r.parts && !r.redo && !(r.hint > 1); }).forEach(function (t) {
+      if (t.score < 97 && (!top || t.loss > top.loss)) top = t; var here = {}; t.parts.forEach(function (p) { var k = (p.kinds || [])[0]; if (p.loss >= 0.1 && k && k !== 'other') here[k] = (here[k] || 0) + p.loss; }); Object.keys(here).forEach(function (k) { var c = by[k] = by[k] || { kind: k, label: R.KINDS[k], tip: R.TIPS[k], n: 0, loss: 0 }; c.n++; c.loss += here[k]; });
+    });
+    var part = top && top.parts.filter(function (p) { return p.loss > 0 && (p.best || []).length; }).sort(function (a, b) { return b.loss - a.loss; })[0]; if (!part) return null;
+    Object.keys(by).forEach(function (k) { var c = by[k]; if (c.n > 1 && (!often || c.n > often.n || (c.n === often.n && c.loss > often.loss))) often = c; }); return { turn: top.turn, loss: top.loss, part: part, often: often };
   };
 
   // ---- the text to copy
