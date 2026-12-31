@@ -45,7 +45,8 @@
   };
 
   // ---- a nudge: what to think about, never which card
-  function danger(s) { var top = -1, n = 0; live(s).forEach(function (j) { var h = hits(s, j); if (h > n) { n = h; top = j; } }); return top >= 0 && n >= Math.max(5, s.life * 0.3) ? M.OPP[top] + '\'s creatures could hit you for ' + n + ' next turn, and you have ' + s.life + ' life. ' : ''; }
+  var bare = 0; function danger(s) { if (bare) return ''; var top = -1, n = 0; live(s).forEach(function (j) { var h = hits(s, j); if (h > n) { n = h; top = j; } }); return top >= 0 && n >= Math.max(5, s.life * 0.3) ? M.OPP[top] + '\'s creatures could hit you for ' + n + ' next turn, and you have ' + s.life + ' life. ' : ''; }
+  G.nudgeOnly = function (s, a) { bare = 1; try { return G.nudge(s, a); } finally { bare = 0; } }; // without who could hit her, when that's already on the screen
   G.nudge = function (s, a) {
     var e = s.pend[0], m = M.manaLeft(s), n = M.myCreatures(s).length, L, p, l = live(s).slice().sort(function (x, y) { return s.opp[x].l - s.opp[y].l; }), low = l[0]; if (!a) return '';
     if (e) switch (e.k) {
@@ -69,6 +70,47 @@
       case 'dmg': return 'Look at each fight. Would a card change any of them?'; case 'next': return 'It\'s almost your turn. Is there anything worth using first?';
       default: return m > 0 ? 'You have ' + m + ' mana left. Does anything still need to happen this turn, or is it better to keep it ready?' : 'Your mana is used up. Has everyone who should attack done it?';
     }
+  };
+
+  // ---- which card of theirs matters most, and why
+  function without(s, q) { var t = M.clone(s), o = t.opp[q.w - 1]; o.bf = o.bf.filter(function (p) { return p.i !== q.i && p.at !== q.i; }); return t; }
+  /* What taking this card away would change, in numbers from the table. */
+  G.whyRemove = function (s, q) {
+    var j = q.w - 1, d = C[q.k], n = sn(q.k), own = M.isCreature(q) ? Math.max(0, M.power(s, q)) : 0, t = without(s, q), less = hits(s, j) - hits(t, j), big = s.opp[j].bf.filter(function (p) { var z = M.isCreature(p) && p.i !== q.i && t.opp[j].bf.filter(function (v) { return v.i === p.i; })[0]; return z && M.power(t, z) < M.power(s, p); }).length, line = T.line(q.k, true), can;
+    if (big) return n + ' makes ' + big + ' of ' + M.OPP[j] + '\'s other creatures bigger. Without it, they can hit you for ' + less + ' less.';
+    if (own >= 3 || (own >= 2 && !T.their[d.n])) { can = M.myCreatures(s).some(function (p) { return F.canBlock(s, p, q); }); return n + ' can hit for ' + own + ' every turn' + (can ? '.' : ', and none of your creatures can block it.') + (T.their[d.n] && !/^(A|It) ?(big|strong|small|fast)? ?(flyer|flies)/.test(line) ? ' ' + line : ''); }
+    return clean(line);
+  };
+  /* Plays on from each choice many times, with the same luck for each. fixed: compare with this one instead of the best. Gives the best one, and how far each is behind it and how sure that is. */
+  G.rank = function (s, l, ms, fixed) {
+    var stop = Date.now() + ms, n = 0, v = l.map(function () { return []; }), sum = l.map(function () { return 0; }), b, i; for (; n < 40 || (n < 500 && Date.now() < stop); n++) for (i = 0; i < l.length; i++) { var x = M.BRAIN.trial(l[i].s || s, l[i].a || l[i], 640007 + n * 7919); v[i].push(x); sum[i] += x; }
+    b = fixed === undefined ? sum.indexOf(Math.min.apply(null, sum)) : fixed; return { best: b, d: v.map(function (z) { var m = 0, q = 0; z.forEach(function (x, k) { var e = x - v[b][k]; m += e; q += e * e; }); m /= n; return [m, Math.sqrt(Math.max(0, q / n - m * m) / n)]; }) };
+  };
+  /* Their cards that matter most, the worst first: how much better off she'd be without each. Up to eight are tried. */
+  G.dangers = function (s, ms) {
+    var l = []; live(s).forEach(function (j) { s.opp[j].bf.forEach(function (q) { if (!(C[q.k].ty & 1) && !C[q.k].tok) l.push([M.worthOf(s, q) + Math.max(0, hits(s, j) - hits(without(s, q), j)), q]); }); }); l.sort(function (a, b) { return b[0] - a[0]; }); var seen = {}; l = l.map(function (z) { return z[1]; }).filter(function (q) { var k = q.k + '.' + q.w; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 8); if (!l.length) return [];
+    var r = G.rank(s, l.map(function (q) { return { s: without(s, q), a: { t: 'end' } }; }), ms); return l.map(function (q, i) { return { id: 'x' + q.i, k: q.k, d: r.d[i] }; }).sort(function (a, b) { return a.d[0] - b.d[0]; });
+  };
+  /* bad: these are their cards, so the best pick is the biggest problem. */
+  G.place = function (z, best, bad) { if (best) return bad ? 'biggest problem' : 'best pick'; var b = G.behind(z); return !bad ? b : b === 'about as good' ? 'just as big a problem' : b === 'a little behind' ? 'a problem' : 'can wait'; };
+  /* When the table gets crowded: who can hurt her, what matters most and what she has. top: from dangers, if it's known. */
+  G.crowded = function (s) { return !s.pend.length && s.ph === 'm1' && live(s).reduce(function (n, j) { return n + s.opp[j].bf.filter(function (p) { return !(C[p.k].ty & 1); }).length; }, 0) >= 5; };
+  G.check = function (s) {
+    var o = {}, top = -1, h = 0, l = live(s), low = l.slice().sort(function (a, b) { return s.opp[a].l - s.opp[b].l; })[0], mine = M.myCreatures(s).filter(function (p) { return now(s, p); }), sum = mine.reduce(function (n, p) { return n + Math.max(0, M.power(s, p)); }, 0); l.forEach(function (j) { var n = hits(s, j); if (n > h) { h = n; top = j; } });
+    o.who = top; o.danger = top < 0 ? 'Nobody can hurt you next turn.' : M.OPP[top] + '\'s creatures could hit you for ' + h + ' next turn. You have ' + s.life + ' life' + (h >= s.life ? ', so you need a plan for that now.' : h * 2 >= s.life ? ', so you can take that once.' : '.');
+    o.you = 'You have ' + M.manaLeft(s) + ' mana' + (sum ? ', and your creatures can hit for ' + sum + (l.length > 1 ? l.every(function (j) { return s.opp[j].l === s.opp[low].l; }) ? '. Everyone has ' + s.opp[low].l + ' life' : '. ' + M.OPP[low] + ' has the least life: ' + s.opp[low].l : '. ' + M.OPP[low] + ' has ' + s.opp[low].l + ' life') : '. Nobody of yours can attack yet') + '.'; return o;
+  };
+  /* A pick-one screen: what to think about, then why. a: one of the choices. */
+  G.nudgePick = function (s, l) {
+    var a = l[0], k = a.k !== undefined ? a.k : M.byId(s, a.p).k, foe = typeof a.tg === 'string' && a.tg[0] === 'x', n = C[k].n; if (foe) return 'Which of these hurts you the most if it stays? Look for a card that makes the others bigger, or one that does something every turn.';
+    if (n === 'Swiftfoot Boots') return 'Who do you most want to keep safe? Or who just arrived, and would like to attack right away?'; if (n === 'Utopia Sprawl') return 'Which color do you need the most for the cards in your hand?'; if (n === 'For the Common Good') return 'You get copies of it. Which token would you like more of?'; if (n === 'Reverent Mantra') return 'Which color are the creatures that are in your way?'; if (C[k].saves) return 'Which card would you miss the most?'; return 'Which of these does the most for you right now?';
+  };
+  /* The same reason after the card has just been named. */
+  G.itself = function (w, k) { var n = sn(k); return w.indexOf(n + ' ') === 0 ? 'It ' + w.slice(n.length + 1) : w; };
+  G.whyPick = function (s, a) {
+    var k = a.k !== undefined ? a.k : M.byId(s, a.p).k, n = C[k].n, p = typeof a.tg === 'number' ? M.byId(s, a.tg) : typeof a.tg === 'string' && a.tg[0] === 'x' ? M.ref(s, a.tg) : null; if (!p) return ''; if (p.w) return G.whyRemove(s, p); var m = sn(p.k);
+    if (n === 'Swiftfoot Boots') return p.sk && !(M.kws(s, p) & KW.HA) && s.ph === 'm1' && !s.went ? m + ' just arrived. With the Boots, it can attack right away.' : p.k === BUM ? 'Nobody can aim at Ms. Bumbleflower while she wears them.' : 'Nobody can aim at ' + m + ' while it wears them.';
+    if (n === 'For the Common Good') return 'Each copy is another ' + pt(s, p) + '.'; if (M.isCreature(p)) return m + ' is a ' + pt(s, p) + '.'; return '';
   };
 
   // ---- a card that would hurt her own side
@@ -124,7 +166,7 @@
     if (!o && y.ended && (x = miss.filter(function (z) { return canCast(y.end, z.k); })[0]) && (C[x.k].ty & 16)) { q = typeof x.a.tg === 'string' && x.a.tg[0] === 'x' ? M.ref(x.s, x.a.tg) : null; o = say('hold', 'You kept ' + sn(x.k) + ' for later.', 'Waiting is often smart with a card like this. This time, acting first was better.', 'Use it on your own turn' + (q ? ', on ' + theirs(q) : '') + '.', q ? 'removal' : 'cards'); }
     if (!o && y.ended && (x = miss.filter(function (z) { return canCast(y.end, z.k) && !(C[z.k].ty & 16); })[0])) { t = M.castCost(y.end, x.k, x.a.f || 'h', x.a).tot; o = say('mana', 'You ended your turn with ' + M.manaLeft(y.end) + ' mana left.', 'That was enough for ' + sn(x.k) + (t ? ', which costs ' + t : '') + '.', 'Play ' + sn(x.k) + ' too. ' + better(x), x.k === BUM ? 'star' : 'mana'); }
     if (!o && (x = b.ab.filter(function (z) { return !has(y.ab, z.k) && y.end.bf.some(function (p) { return p.k === z.k; }) && !(C[z.k].ty & 1); })[0]) && (!miss.length || C[x.k].ty & 64)) o = say('ability', 'You didn\'t use ' + sn(x.k) + ' this turn.', C[x.k].ty & 64 ? 'It does one thing for free on each of your turns.' : 'It was ready: ' + G.abName(x.s, M.byId(x.s, x.a.p), x.a).replace(/^eat it: /, '') + '.', C[x.k].ty & 64 ? 'Use it: ' + G.abName(x.s, M.byId(x.s, x.a.p), x.a).replace(/^[+−-]\d+: /, '') + '.' : 'Use it before you end your turn.', C[x.k].ty & 64 ? 'walker' : 'ability');
-    if (!o) b.cast.forEach(function (z) { var u = y.cast.filter(function (v) { return v.k === z.k; })[0]; if (o || !u || !REMOVE[z.k] || typeof z.a.tg !== 'string' || z.a.tg === u.a.tg) return; var g = M.ref(z.s, z.a.tg), h = typeof u.a.tg === 'string' && M.ref(u.s, u.a.tg); if (g && h && g.i !== h.i && g.w) o = say('removal', 'You used ' + sn(z.k) + ' on ' + theirs(h) + (M.isCreature(h) ? ' (' + pt(u.s, h) + ')' : '') + '.', theirs(g) + (M.isCreature(g) ? ' (' + pt(z.s, g) + ')' : '') + ' was the bigger problem.', 'Take away ' + theirs(g) + ' instead.'); });
+    if (!o) b.cast.forEach(function (z) { var u = y.cast.filter(function (v) { return v.k === z.k; })[0]; if (o || !u || !REMOVE[z.k] || typeof z.a.tg !== 'string' || z.a.tg === u.a.tg) return; var g = M.ref(z.s, z.a.tg), h = typeof u.a.tg === 'string' && M.ref(u.s, u.a.tg); if (g && h && g.i !== h.i && g.w) o = say('removal', 'You used ' + sn(z.k) + ' on ' + theirs(h) + (M.isCreature(h) ? ' (' + pt(u.s, h) + ')' : '') + '.', theirs(g) + (M.isCreature(g) ? ' (' + pt(z.s, g) + ')' : '') + ' was the bigger problem.', 'Take away ' + theirs(g) + ' instead. ' + (g.i ? G.whyRemove(z.s, g) : '')); });
     if (!o && miss.length) { x = miss[0]; q = extra[0]; o = say('cast', q ? 'You played ' + group(extra.slice(0, 2).map(function (z) { return sn(z.k); })) + '.' : y.cast.length ? 'You played ' + group(y.cast.slice(0, 2).map(function (z) { return sn(z.k); })) + '.' : 'You didn\'t play a card.', q ? weak(q) : y.cast.length ? weak(y.cast[0]) : 'You had ' + M.manaLeft(b.cast[0].s) + ' mana to spend.', sn(x.k) + ' was better. ' + better(x), ideaOf(x.k)); }
     if (!o && extra.length) { x = extra[0]; o = say('wait', 'You played ' + sn(x.k) + '.', weak(x), 'It could wait. ' + (talk(x.k).when || ''), C[x.k].saves || C[x.k].counters ? 'save' : REMOVE[x.k] ? 'removal' : 'order'); }
     if (!o) { b.hug.some(function (z, n) { var u = y.hug[n]; if (!u || z.a.tg === u.a.tg) return false; var p = M.byId(z.s, z.a.tg), v = M.byId(u.s, u.a.tg); if (!p || !v || p.k === v.k) return false; o = say('counter', 'You put a counter on ' + sn(v.k) + '.', '', sn(p.k) + ' was better. ' + G.whyCounter(z.s, z.e, z.a.tg)); return true; }); }
@@ -133,6 +175,7 @@
   };
   /* The part of the turn that cost the most. Small slips aren't worth a word. */
   G.worst = function (rs) { var b = null; rs.forEach(function (r) { if (r && r.say && r.loss > 0.12 && (!b || r.loss > b.loss)) b = r; }); return b; };
+  G.earnedCarrots = function (rs, score) { var n = G.carrots(score); return n === 5 && G.worst(rs) ? 4 : n; };
   G.weight = function (loss) { var n = Math.min(100, Math.round(loss * 10)); return loss < 0.4 ? 'A small one' : (loss < 1.5 ? 'This one mattered' : 'A big one') + ': about ' + n + ' fewer wins in 100 games'; };
   /* Plays on from each choice many times, with the same luck for each, for about ms. Gives how far each of the others is behind the first (1 is ten games in a hundred) and how sure that is. */
   G.compare = function (s, l, ms) { var stop = Date.now() + ms, n = 0, d = l.map(function () { return [0, 0]; }); for (; n < 60 || (n < 600 && Date.now() < stop); n++) { var seed = 640007 + n * 7919, b = M.BRAIN.trial(s, l[0], seed); for (var i = 1; i < l.length; i++) { var x = M.BRAIN.trial(s, l[i], seed) - b; d[i][0] += x; d[i][1] += x * x; } } return d.slice(1).map(function (z) { var m = z[0] / n; return [m, Math.sqrt(Math.max(0, z[1] / n - m * m) / n)]; }); };

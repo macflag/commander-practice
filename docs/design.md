@@ -117,6 +117,11 @@ that mattered most and the idea that came up most. Everything it says is read fr
 (`TALK.line`), and so is every card an opponent plays. `theirs.js` holds the opponents' 183 cards, written from what they do in this app,
 and about their owner; a card in both decks has one text for each side. A new opponent card needs a line there.
 
+**A crowded table.** The first hint on a turn with five or more of their cards in play opens a table check: who can hit hardest, which card matters
+most (`GUIDE.dangers`: the turn is played on without each of their top cards, and the one she'd miss least comes first), and what she has.
+Every pick-one screen has Hint too. Their cards are listed with what they do; the answer sorts them (`GUIDE.rank`) and says what changes
+without the pick (`GUIDE.whyRemove`). Nothing is sorted before she asks.
+
 **One friend at full strength** is `{ only, foeLife: 40 }` with no `ease`. What counts toward winning there was learned separately (`bumblex`).
 
 **Step-by-step help** is off unless switched on, and always on in the guided game under Lessons. Then the bunny says the next thing to do

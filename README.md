@@ -34,7 +34,7 @@ has been opened with one. On an iPad or a computer it uses the whole window; the
 `results`, `send`, `combo`, `hint` and `swipe` with the local server running. Run both after any change.
 `SIZE=1920x970` in front plays at another screen size, and `node tests/browser.js shots <folder> 440x863 1180x800` saves
 pictures of every screen and checks that nothing is cut off. `node tests/browser.js offline <address>` checks that it opens with no network. **Try it locally:** `node tools/serve.js`, then http://localhost:8123.
-For Bunny Practice: `node tests/bunny-browser.js quiet`, `why`, `weak`, `cards`, `first`, `pages`, `oops`, `play three 0.3 150` (sometimes pressing the wrong thing)
+For Bunny Practice: `node tests/bunny-browser.js quiet`, `why`, `weak`, `cards`, `late`, `first`, `pages`, `oops`, `play three 0.3 150` (sometimes pressing the wrong thing)
 and `shots <folder> 393x852 1440x900`. `offline <address>` needs the published site.
 `tools/coach-check.js` checks that following the coach wins sooner; run it after changing how plays are compared.
 
