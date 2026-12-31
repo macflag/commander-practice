@@ -170,7 +170,8 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
      any hand full of cheap creatures looks fine. */
   X.hand = function (s, kept) {
     var t = M.clone(s); t.tr = 1; var v = B.hand(t, 500), H = (M.HANDS[s.deck + (M.F ? M.F.level(s) : '')] || M.HANDS[s.deck])[s.fi ? 2 : 1], next = H.next[Math.min(3, s.mul)], d = v.mean - next; // d > 0: a new hand is better
-    var right = d <= 0, close = Math.abs(d) < Math.max(0.15, 2 * v.se), loss = kept === right || close ? 0 : Math.abs(d), better = 0;
+    var right = d <= 0 || s.mul >= 4, close = // the app stops at four new hands, so then keeping is the only choice
+      Math.abs(d) < Math.max(0.15, 2 * v.se), loss = kept === right || close ? 0 : Math.abs(d), better = 0;
     H.q.forEach(function (q) { if (v.mean < q) better++; });
     var inTen = Math.max(0, Math.min(10, Math.round(better / (H.q.length) * 10)));
     return { keep: right, close: close, loss: loss, score: X.score(loss, s.fi), value: v.mean, next: next, se: v.se, inTen: inTen, why: (M.PLAY[s.deck].handWhy ? M.PLAY[s.deck].handWhy(s) : X.handWhy(s, right, close)), first: s.mul === 0 };

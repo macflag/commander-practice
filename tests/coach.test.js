@@ -34,3 +34,6 @@ test('hands match the guide: three keeps and three that go back', () => {
 });
 test('scores fall as the loss grows, and never leave 1 to 100', () => { let last = 101; for (const l of [0, .05, .1, .3, .6, 1, 2, 5, 20]) { const s = X.score(l); ok(s <= last && s >= 1 && s <= 100); last = s; } eq(X.score(0), 100); });
 test('asking twice gives the same rating', () => { const s = table({ turn: 3, hand: ['Forest', 'Evolution Sage', 'Rancor'], bf: [FY, 'Glistener Elf', ...F(2)] }), r = () => X.stretch(B.analyze(s, 1), play(s, [land('Forest'), END])); eq(r(), r()); });
+test('after four new hands Keep is the only choice left, so it never costs anything', () => {
+  let was = 0; for (const d of ['fynn', 'pantlaza', 'kefnet']) for (let g = 1; g < 9; g++) { const s = M.newGame(d, g * 131, { fight: true }); s.mul = 4; const r = M.EXPLAIN.hand(M.clone(s), true); eq([r.keep, r.score, r.loss], [true, 100, 0], d + ' ' + g); s.mul = 3; if (M.EXPLAIN.hand(M.clone(s), true).score < 100) was++; } ok(was > 0, 'before that, keeping a bad hand still costs something');
+});
