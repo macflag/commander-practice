@@ -113,6 +113,10 @@ difference (an unused land, the wrong color, mana left over, removal on the wron
 what was better and an idea that holds at a real table. The page after her turn shows the first half; the end of the game shows the turn
 that mattered most and the idea that came up most. Everything it says is read from the table; `tests/bunny-why.test.js` checks the numbers.
 
+**A name is never enough.** She doesn't know what the cards do, so every card a takeaway names is shown with its picture and one line
+(`TALK.line`), and so is every card an opponent plays. `theirs.js` holds the opponents' 183 cards, written from what they do in this app,
+and about their owner; a card in both decks has one text for each side. A new opponent card needs a line there.
+
 **One friend at full strength** is `{ only, foeLife: 40 }` with no `ease`. What counts toward winning there was learned separately (`bumblex`).
 
 **Step-by-step help** is off unless switched on, and always on in the guided game under Lessons. Then the bunny says the next thing to do

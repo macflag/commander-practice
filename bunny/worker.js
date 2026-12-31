@@ -1,6 +1,6 @@
 // Runs the coach away from the screen, so the page never freezes.
 'use strict';
-importScripts('../engine.js', '../common.js', '../fynn.js', '../pantlaza.js', '../kefnet.js', '../foe-cards.js', '../foes.js', '../foe-fx.js', '../odds.js', '../play-core.js', '../bunny.js', '../bunny-play.js', '../brain.js', '../hands.js', '../explain.js', '../bunny-odds.js', 'names.js', 'words.js', 'guide.js', 'why.js');
+importScripts('../engine.js', '../common.js', '../fynn.js', '../pantlaza.js', '../kefnet.js', '../foe-cards.js', '../foes.js', '../foe-fx.js', '../odds.js', '../play-core.js', '../bunny.js', '../bunny-play.js', '../brain.js', '../hands.js', '../explain.js', '../bunny-odds.js', 'names.js', 'words.js', 'theirs.js', 'guide.js', 'why.js');
 var kept = {}, effort = 2;
 function look(start, ms) { var t = Date.now(), an = MTG.BRAIN.analyze(start, effort, ms || 2500); if (Date.now() - t > 2500) effort = Math.max(0.6, effort * 0.6); return an; }
 self.onmessage = function (e) {

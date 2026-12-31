@@ -2,7 +2,7 @@
 // A new file the app needs has to be added to FILES. Card pictures are kept once they have been seen.
 'use strict';
 var CACHE = 'bunny-app', PICS = 'bunny-pics'; // other apps share this web address: only ever open these two
-var FILES = ['./', '../engine.js', '../common.js', '../fynn.js', '../pantlaza.js', '../kefnet.js', '../foe-cards.js', '../foes.js', '../foe-fx.js', '../odds.js', '../play-core.js', '../bunny.js', '../bunny-play.js', '../bunny-odds.js', '../brain.js', '../hands.js', '../explain.js', '../cant.js', '../results.js', '../pics.js', 'pics.js', 'names.js', 'words.js', 'guide.js', 'why.js', 'reasons.js', 'art.js', 'app.js', 'worker.js', 'manifest.json', 'icon.png'], ROOT = new URL('../', self.location.href);
+var FILES = ['./', '../engine.js', '../common.js', '../fynn.js', '../pantlaza.js', '../kefnet.js', '../foe-cards.js', '../foes.js', '../foe-fx.js', '../odds.js', '../play-core.js', '../bunny.js', '../bunny-play.js', '../bunny-odds.js', '../brain.js', '../hands.js', '../explain.js', '../cant.js', '../results.js', '../pics.js', 'pics.js', 'names.js', 'words.js', 'theirs.js', 'guide.js', 'why.js', 'reasons.js', 'art.js', 'app.js', 'worker.js', 'manifest.json', 'icon.png'], ROOT = new URL('../', self.location.href);
 var SLOW = 4000, HOME = new URL('./', self.location.href), useSaved = 0;
 function save() { return caches.open(CACHE).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(new URL(f, HOME), { cache: 'no-cache' }); })); }); }
 function saved(f) { return caches.open(CACHE).then(function (c) { return c.match(new URL(f, HOME)); }).then(function (r) { return r && give(r); }); }

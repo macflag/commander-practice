@@ -23,7 +23,8 @@ has been opened with one. On an iPad or a computer it uses the whole window; the
   file has to be added to its list.
 - `bunny.js`, `bunny-play.js`, `bunny-odds.js` the Ms. Bumbleflower deck: its cards, stand-in player and learned odds.
 - `bunny/` the beginner's app. `guide.js` what the bunny says, the lessons, praise, carrots and stickers. `why.js` what a mistake cost and teaches, why a
-  creature should get the counter, and the questions a hint asks. `words.js` every card and
+  creature should get the counter, and the questions a hint asks. `theirs.js` what each of
+  the opponents' cards does, and the one line shown beside any card. `words.js` every card and
   game word in plain language. `art.js` the drawn characters and moving scenes. `app.js`, `index.html` the screens. `reasons.js`,
   `pics.js`, `names.js` her additions to the shared files. It has its own `worker.js` and `sw.js`; a new file goes in that list too.
 - `store/` an add-only store for results, off unless the player gives the app its address.
@@ -33,7 +34,7 @@ has been opened with one. On an iPad or a computer it uses the whole window; the
 `results`, `send`, `combo`, `hint` and `swipe` with the local server running. Run both after any change.
 `SIZE=1920x970` in front plays at another screen size, and `node tests/browser.js shots <folder> 440x863 1180x800` saves
 pictures of every screen and checks that nothing is cut off. `node tests/browser.js offline <address>` checks that it opens with no network. **Try it locally:** `node tools/serve.js`, then http://localhost:8123.
-For Bunny Practice: `node tests/bunny-browser.js quiet`, `why`, `weak`, `first`, `pages`, `oops`, `play three 0.3 150` (sometimes pressing the wrong thing)
+For Bunny Practice: `node tests/bunny-browser.js quiet`, `why`, `weak`, `cards`, `first`, `pages`, `oops`, `play three 0.3 150` (sometimes pressing the wrong thing)
 and `shots <folder> 393x852 1440x900`. `offline <address>` needs the published site.
 `tools/coach-check.js` checks that following the coach wins sooner; run it after changing how plays are compared.
 
