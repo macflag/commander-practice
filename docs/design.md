@@ -102,10 +102,18 @@ this code.
 **Adding a deck:** a card file like `fynn.js`, a stand-in player like `fynn-play.js`, pictures in `pics.js`, a table from
 `tools/hands.js` and `tools/hands-table.js`, tests, and an entry in `DECKS` in `app.js`.
 
-**Bunny Practice** (`bunny/`) is for someone who knows the basics. It is quiet: nothing glows and nothing pops up until she taps Hint,
-which gives one short line (`GUIDE.hint`) for that moment. The only reminder is what Ms. Bumbleflower adds (`GUIDE.remind`). A turn ends
+**Bunny Practice** (`bunny/`) is for someone who knows the basics. It is quiet: nothing glows and nothing pops up until she taps Hint.
+The point is to learn the game, not the app, so the first tap asks the question a good player would ask (`GUIDE.nudge`, which never
+names a card) and the second shows the play (`GUIDE.hint`). The only reminder is what Ms. Bumbleflower adds (`GUIDE.remind`). A turn ends
 with what the others did, and the next turn is one tap away; the carrots are counted in the background (`tally` in `app.js`), so she never
 waits for them.
+
+**Mistakes.** `GUIDE.mistake` in `why.js` runs in the worker, with both lines of play in full. It looks for the one thing that explains the
+difference (an unused land, the wrong color, mana left over, removal on the wrong creature and so on) and gives what she did, what it cost,
+what was better and an idea that holds at a real table. The page after her turn shows the first half; the end of the game shows the turn
+that mattered most and the idea that came up most. Everything it says is read from the table; `tests/bunny-why.test.js` checks the numbers.
+
+**One friend at full strength** is `{ only, foeLife: 40 }` with no `ease`. What counts toward winning there was learned separately (`bumblex`).
 
 **Step-by-step help** is off unless switched on, and always on in the guided game under Lessons. Then the bunny says the next thing to do
 and why, and one thing on the screen glows. The guided game has a planned order of cards (`GUIDE.firstGame`), so each new idea arrives on its own; a

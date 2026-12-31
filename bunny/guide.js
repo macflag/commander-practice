@@ -41,7 +41,7 @@
   /* s: now. a: what the coach would do. Returns { t: what the bunny says, glow: what to tap }. */
   G.tip = function (s, a) {
     var e = s.pend[0], p, n, w; if (!a) return { t: 'Let me think…' };
-    if (e) return { t: answer(s, e, a), glow: { ch: a } };
+    if (e) return { t: G.whyCounter && /^(bumhug|hug)$/.test(e.k) ? (e.k === 'bumhug' ? 'Now one of your creatures grows and can fly. Pick ' : 'One of your creatures gets a counter. Pick ') + sn(M.byId(s, a.tg).k) + '. ' + G.whyCounter(s, e, a.tg) : answer(s, e, a), glow: { ch: a } };
     switch (a.t) {
       case 'land': return { t: (s.turn === 1 ? 'Start with a land. Lands make mana, and you can play one every turn.' : 'Play your land first. You get one every turn.') + missing(s, a.k) + ' Tap ' + sn(a.k) + '.', glow: { k: a.k, f: 'h' } };
       case 'cast': w = talk(a.k); n = sn(a.k); var t = 'Play ' + n + '! ' + mana(s, a) + ' ' + (w.go || '');
@@ -68,7 +68,7 @@
   function after(t) { var l = first(t, 1); return t.length > l.length + 2 ? first(t.slice(l.length).trim(), 1) : t; }
   /* The same advice as tip, in one short line, for someone who only wants a nudge. */
   G.hint = function (s, a) {
-    var e = s.pend[0], n, w; if (e) return /^(bumwho|tat|bumhug|hug|discard|bottom)$/.test(e.k) ? after(answer(s, e, a)) : first(answer(s, e, a), 2);
+    var e = s.pend[0], n, w; if (e && G.whyCounter && /^(bumhug|hug|spread)$/.test(e.k)) { n = sn(M.byId(s, a.tg).k); w = G.whyCounter(s, e, a.tg); return 'Pick ' + n + '. ' + (w.indexOf(n + ' becomes') === 0 ? 'It' + w.slice(n.length) : w); } if (e) return /^(bumwho|tat|bumhug|hug|discard|bottom)$/.test(e.k) ? after(answer(s, e, a)) : first(answer(s, e, a), 2);
     switch (a.t) {
       case 'land': return 'Play ' + sn(a.k) + '.'; case 'cast': n = 'Play ' + sn(a.k); w = first(talk(a.k).go || ''); if (typeof a.tg === 'number' || (typeof a.tg === 'string' && a.tg[0] === 'x')) return n + ' on ' + name(s, a.tg) + '.'; return bumOut(s) && a.k !== BUM && bumUses(s) === 1 ? n + '. It\'s your second card, so you get two more.' : (n + '. ' + w).trim();
       case 'atk': return 'Attack with ' + (a.as.length === s.bf.filter(function (q) { return M.canAttack(s, q); }).length && a.as.length > 1 ? 'everyone' : crowd(a.as.map(function (x) { return sn(M.byId(s, x[0]).k); }))) + '.'; case 'dmg': return 'Let them hit.'; case 'next': return 'Nothing to do here. On to your turn.';

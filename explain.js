@@ -161,14 +161,15 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       var end = M.clone(best.states[best.states.length - 1]); if (la.t !== 'end' && la.t !== 'next') { M.reshuffleUnseen(end, 4242); M.apply(end, la); } lesson = M.COMBO.lesson(an.start, end.over ? M.COMBO.best(an.start).id : M.COMBO.best(end).id);
       y.why = ['This was a step toward the ' + lesson.n + '.'].concat(y.why).slice(0, 3); y.kinds = ['combo'].concat(y.kinds).slice(0, 3);
     }
-    return { loss: loss, se: j.se, you: labels(you), best: labels(best), why: y.why, kinds: y.kinds, missed: y.missed, lesson: lesson, more: sees, gainYou: gain(you, an.start), gainBest: gain(best, an.start), tried: an.count, ph: an.start.ph, ev: an.start.pend.length && (an.start.pend[0].k === 'respond' || an.start.pend[0].k === 'block') ? M.ask(an.start) : '', fi: an.start.fi, odds: an.start.fi ? Math.max(0, Math.min(100, Math.round(100 - 10 * Math.min(j.best, j.you)))) : null };
+    var say = loss && o && o.say ? o.say(an.start, best, you, y) : undefined; // another way to put it, for an app that wants its own words
+    return { loss: loss, se: j.se, say: say, you: labels(you), best: labels(best), why: y.why, kinds: y.kinds, missed: y.missed, lesson: lesson, more: sees, gainYou: gain(you, an.start), gainBest: gain(best, an.start), tried: an.count, ph: an.start.ph, ev: an.start.pend.length && (an.start.pend[0].k === 'respond' || an.start.pend[0].k === 'block') ? M.ask(an.start) : '', fi: an.start.fi, odds: an.start.fi ? Math.max(0, Math.min(100, Math.round(100 - 10 * Math.min(j.best, j.you)))) : null };
   };
 
   // ---- opening hands
   /* kept: what the player chose. Hands are always rated with trouble possible: with nobody interfering, almost
      any hand full of cheap creatures looks fine. */
   X.hand = function (s, kept) {
-    var t = M.clone(s); t.tr = 1; var v = B.hand(t, 500), H = (M.HANDS[s.deck + (s.ez || '')] || M.HANDS[s.deck])[s.fi ? 2 : 1], next = H.next[Math.min(3, s.mul)], d = v.mean - next; // d > 0: a new hand is better
+    var t = M.clone(s); t.tr = 1; var v = B.hand(t, 500), H = (M.HANDS[s.deck + (M.F ? M.F.level(s) : '')] || M.HANDS[s.deck])[s.fi ? 2 : 1], next = H.next[Math.min(3, s.mul)], d = v.mean - next; // d > 0: a new hand is better
     var right = d <= 0, close = Math.abs(d) < Math.max(0.15, 2 * v.se), loss = kept === right || close ? 0 : Math.abs(d), better = 0;
     H.q.forEach(function (q) { if (v.mean < q) better++; });
     var inTen = Math.max(0, Math.min(10, Math.round(better / (H.q.length) * 10)));
