@@ -297,6 +297,17 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     }
     say(s, 'Proliferate' + (times === 2 ? ' twice' : '') + ': ' + oppPoison(s) + '.' + (spare.length ? ' You leave ' + M.group(spare.map(function (j) { return M.OPP[j]; })) + ' out of it, so nobody goes out early.' : ''));
   }
+  /* What proliferating now would do to each player's poison, for the buttons that do it. */
+  M.proSay = function (s, times) {
+    var c = M.clone(s), up = [], none = [], stay = []; proliferate(c, times);
+    s.opp.forEach(function (o, i) { if (o.out) return; var to = c.opp[i].p; if (!o.p) none.push(M.OPP[i]); else if (to === o.p) stay.push(M.OPP[i] + ' stays at ' + o.p); else up.push(M.OPP[i] + ' ' + o.p + ' → ' + to); });
+    if (!up.length && !stay.length) return 'Nobody has poison yet.'; var l = up.length ? [up.join(', ')] : []; if (stay.length) l.push(M.group(stay) + ', so nobody goes out early'); if (none.length) l.push(M.group(none) + (none.length > 1 ? ' have' : ' has') + ' none yet'); return l.join('. ') + (l.length > 1 || !up.length ? '.' : '');
+  };
+  /* How many times a choice proliferates by itself. */
+  M.proBy = function (s, a) {
+    if (a.act) a = a.act; var p, d; if (a.t === 'ab') { p = byId(s, a.p); d = p && C[p.k].ab[a.a]; return d && d.pro && a.tg === undefined ? d.pro : 0; }
+    d = a.t === 'cast' ? C[a.k] : a.t === 'ch' && s.pend.length ? M.PEND[s.pend[0].k] : null; return d && d.proBy ? d.proBy(a) | 0 : 0;
+  };
   function oppPoison(s) { return s.opp.map(function (o, i) { return M.OPP[i] + ' ' + (o.out ? 'out' : o.p); }).join(', '); }
   function life(s, n) { if (n < 0 && s.fi) { M.F.lose(s, -1, -n); return; } s.life += n; if (n > 0) s.lg += n; if (s.life <= 0 && !s.over) { s.over = -1; say(s, 'You ran out of life.'); } }
   M.draw = draw; M.poison = poison; M.hurt = hurt; M.addC = addC; M.proliferate = proliferate; M.gain = life;
@@ -715,7 +726,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       case 'keep': return 'Keep'; case 'mull': return 'New hand';
       case 'land': return 'Play ' + C[a.k].n + (a.pay ? ', pay 2 life' : a.pay === 0 ? ' tapped' : '');
       case 'combat': return 'Go to combat'; case 'noatk': return 'No attack';
-      case 'cast': d = C[a.k]; return 'Cast ' + (a.f === 'k' ? 'a copy of ' : '') + d.n + (a.alt && d.altn ? ' ' + d.altn[a.alt] : '') + (a.x ? ', X is ' + a.x : '') + (a.dh !== undefined ? ' by discarding ' + C[a.dh].n : '') + (a.mode !== undefined && d.modes ? ': ' + d.modes[a.mode] : '') + (a.tg === undefined || a.tg === null ? '' : (d.inGrave ? ', return ' + C[a.tg].n : a.mode !== undefined && d.modes ? ' (' + nm(a.tg) + ')' : ' on ' + nm(a.tg))) + (a.foe === undefined ? '' : ', ' + nm(a.foe));
+      case 'cast': d = C[a.k]; return 'Cast ' + (a.f === 'k' ? 'a copy of ' : '') + d.n + (a.alt && d.altn ? ' ' + d.altn[a.alt] : '') + (a.x ? ', X is ' + a.x : '') + (a.dh !== undefined ? ' by discarding ' + C[a.dh].n : '') + (a.pitch !== undefined && d.pitchn ? ' ' + d.pitchn + ' ' + C[a.pitch].n : '') + (a.back ? ' and ' + (a.dh !== undefined ? 'sacrificing' : 'sacrifice') + ' three Islands' : '') + (a.mode !== undefined && d.modes ? ': ' + d.modes[a.mode] : '') + (a.tg === undefined || a.tg === null ? '' : (d.inGrave ? ', return ' + C[a.tg].n : a.mode !== undefined && d.modes ? ' (' + nm(a.tg) + ')' : ' on ' + nm(a.tg))) + (a.foe === undefined ? '' : ', ' + nm(a.foe));
       case 'ab': d = C[byId(s, a.p) ? byId(s, a.p).k : a.k || 0]; return d.n + ': ' + (typeof d.ab[a.a].n === 'function' ? d.ab[a.a].n(s, byId(s, a.p), a) : d.ab[a.a].n) + (a.tg === undefined || a.tg === null ? '' : ' (' + nm(a.tg) + ')');
       case 'hab': return 'Discard ' + C[a.k].n + ': ' + C[a.k].hab.n + (a.tg === undefined ? '' : ' (' + nm(a.tg) + ')');
       case 'tap': return 'Tap ' + nm(a.p) + ' for mana';

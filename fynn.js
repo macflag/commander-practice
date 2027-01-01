@@ -16,6 +16,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
 
   // ---- questions these cards ask
   M.PEND.druid = {
+    proBy: function (a) { return a.v ? 1 : 0; },
     ask: function () { return 'Pollenbright Druid entered. Choose one.'; },
     opts: function (s) { return [{ v: 'p' }].concat(mine(s)); },
     go: function (s, e, a) { if (a.v) M.proliferate(s); else { M.addC(s, M.byId(s, a.tg), 1); M.say(s, '+1/+1 counter on ' + C[M.byId(s, a.tg).k].n + '.'); } },
@@ -125,7 +126,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   dt('Thornweald Archer', '{1}{G}', 'Elf Archer', '2/1', { kw: K.REACH, tx: 'Deathtouch and reach.' });
   add('Cankerbloom', '{1}{G}', 'Creature — Phyrexian Fungus', '3/2', {
     sacNow: 1, tx: 'A 3/2. One mana and sacrifice it: proliferate, or destroy an artifact or enchantment.',
-    ab: [{ n: function (s, p, a) { return a.tg ? 'destroy an artifact' : 'proliferate'; }, m: '{1}', sac: 1, pro: 1, opts: function (s) { return [{}].concat(gear(s)); }, run: function (s, p, a) { if (a.tg) M.wreck(s, a.tg); else M.proliferate(s); } }]
+    ab: [{ n: function (s, p, a) { return a.tg ? 'destroy an artifact or enchantment' : 'proliferate'; }, m: '{1}', sac: 1, pro: 1, opts: function (s) { return [{}].concat(gear(s)); }, run: function (s, p, a) { if (a.tg) M.wreck(s, a.tg); else M.proliferate(s); } }]
   });
   add('Pollenbright Druid', '{1}{G}', 'Creature — Elf Druid', '1/1', { tx: 'When it enters: proliferate, or put a +1/+1 counter on a creature.', why: 'It adds poison to everyone who already has some.', etb: function (s) { s.pend.push({ k: 'druid' }); } });
 
@@ -207,16 +208,17 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   add('Nature\'s Lore', '{1}{G}', 'Sorcery', '', { tx: 'Puts a land with the type Forest from your library into play, untapped.', why: 'You\'re a land ahead from now on.', run: function (s) { M.search(s, { to: 'bf', left: 1, ok: 'forest', auto: 1, ask: 'Nature\'s Lore: which Forest goes into play?' }); } });
   add('Obscuring Haze', '{2}{G}', 'Instant', '', { free: M.hasCmd, tx: 'Stops all damage from opponents\' creatures this turn. Free with Fynn out.', fogs: 1, run: function (s) { s.fog |= 2; } });
   add('Smell Fear', '{1}{G}', 'Sorcery', '', {
+    proBy: function () { return 1; },
     tx: 'Proliferate, then one of your creatures may fight an opponent\'s creature.', why: 'It adds poison to everyone who already has some.',
     opts: function (s) { var o = theirs(s), r = []; crs(s).forEach(function (p) { r.push({ tg: p.i }); o.forEach(function (x) { r.push({ tg: p.i, foe: x }); }); }); return r; },
     run: function (s, a, p) { M.proliferate(s); if (a.foe !== undefined && p) M.fight(s, p, a.foe); }
   });
   add('Snakeskin Veil', '{G}', 'Instant', '', { saves: 1, opts: mine, tx: 'A +1/+1 counter on one of your creatures, and opponents can\'t target it this turn.', why: 'It saves one creature.', run: function (s, a, p) { M.addC(s, p, 1); p.kw |= K.HEX; } });
   add('Tamiyo\'s Safekeeping', '{G}', 'Instant', '', { saves: 1, opts: function (s) { return s.bf.map(function (p) { return { tg: p.i }; }); }, tx: 'One of your cards can\'t be destroyed or targeted this turn. You gain 2 life.', why: 'It saves one creature, even from a board clear.', run: function (s, a, p) { p.kw |= K.HEX | K.IND; M.gain(s, 2); } });
-  add('Thirsting Roots', '{G}', 'Sorcery', '', { modes: ['find a land', 'proliferate'], opts: function () { return [{ mode: 0 }, { mode: 1 }]; }, tx: 'Find a basic land, or proliferate.', run: function (s, a) { if (a.mode) M.proliferate(s); else { if (M.takeFromLib(s, k('Forest'))) s.hand.push(k('Forest')); M.shuffle(s); } } });
+  add('Thirsting Roots', '{G}', 'Sorcery', '', { proBy: function (a) { return a.mode; }, modes: ['find a land', 'proliferate'], opts: function () { return [{ mode: 0 }, { mode: 1 }]; }, tx: 'Find a basic land, or proliferate.', run: function (s, a) { if (a.mode) M.proliferate(s); else { if (M.takeFromLib(s, k('Forest'))) s.hand.push(k('Forest')); M.shuffle(s); } } });
   add('Triumph of the Hordes', '{2}{G}{G}', 'Sorcery', '', { tx: 'This turn your creatures get +1/+1, trample and infect. With Fynn, an unblocked 1/1 with deathtouch gives four poison.', why: 'It turns this attack into a knockout.', run: function (s) { crs(s).forEach(function (p) { p.pw++; p.tg++; p.kw |= K.TR | K.INF; }); } });
   add('Unnatural Restoration', '{1}{G}', 'Sorcery', '', {
-    inGrave: 1, tx: 'Return a permanent card from your graveyard to your hand, then proliferate.', why: 'It brings back a card and adds poison to everyone who has some.',
+    inGrave: 1, proBy: function () { return 1; }, tx: 'Return a permanent card from your graveyard to your hand, then proliferate.', why: 'It brings back a card and adds poison to everyone who has some.',
     opts: function (s) { return M.uniq(s.grave).filter(function (x) { return !(C[x].ty & 48); }).map(function (x) { return { tg: x }; }); },
     run: function (s, a) { s.grave.splice(s.grave.indexOf(a.tg), 1); s.hand.push(a.tg); M.proliferate(s); }
   });

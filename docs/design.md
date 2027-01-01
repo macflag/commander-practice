@@ -105,6 +105,8 @@ Between plays that are about as good, the coach picks the one that leaves the ta
 word on the page. What a position is worth was learned from about 70,000 casual games (the `N` rows in `odds.js`). In tests, following the coach put someone out too early in
 2% of Fynn games, against 61% when playing only to win, and it won about as often. In a quiet game only the turn the last player goes out counts.
 
+**What a button says.** A choice without a target gets a button of its own, never a "No target" picture, and two choices never read the same. A button that proliferates says who gets what (`M.proSay`): an ability has `pro`, a spell or a question has `proBy`. Everyone with poison gets one; the player isn't asked. `tests/choices.test.js` and `node tests/browser.js choice` check it.
+
 **The page after a turn** (`tell.js`). One headline that says what to do, then what you did, what was better, why, and a rule to remember. Every step is folded away, with the
 ones that differ marked. `explain.js` finds the reasons; when there are several, `weigh` looks for the best line that does what you did on each point, and the one that costs
 the most is told in full. The others get a line. A sentence may only say what the table shows: "you couldn't pay for everything" is checked, and a big loss without a clear reason
