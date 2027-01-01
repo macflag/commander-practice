@@ -156,13 +156,17 @@
     var log = R.games(R.list).slice(-5).reverse();
     return '<div class="scroll text"><h1>Commander Practice</h1><p class="mut">Play a deck alone. After each turn you see how you did and what the best play was.</p><div class="stack">' +
       (G && !G.logged ? btn('resume', 'Carry on with ' + D().sn + ': turn ' + Math.max(1, G.s.turn), 'go') : '') +
-      '<div class="decks">' + DECKS.map(function (d) { var on = myDeck() === d.id; return '<button class="deck' + (on ? ' on' : '') + '" data-do="deck" data-arg="' + d.id + '"' + (d.soon ? ' disabled' : '') + '>' + (d.pic ? card(M.K[d.pic]) : '<span class="card"><span>' + d.n + '</span></span>') + '<span><b>' + d.n + '</b><span class="mut sm">' + d.t + '</span></span></button>'; }).join('') + '</div>' + btn('guide', 'How to play ' + DECKS.filter(function (d) { return d.id === myDeck(); })[0].n, '', myDeck() + ',-1') +
+      '<div class="decks">' + DECKS.map(function (d) { var on = myDeck() === d.id; return '<button class="deck' + (on ? ' on' : '') + '" data-do="deck" data-arg="' + d.id + '"' + (d.soon ? ' disabled' : '') + '>' + (d.pic ? card(M.K[d.pic]) : '<span class="card"><span>' + d.n + '</span></span>') + '<span><b>' + d.n + '</b><span class="mut sm">' + d.t + '</span></span></button>'; }).join('') + '</div>' +
+      '<div class="row">' + btn('new', 'New game', G && !G.logged ? '' : 'go') + btn('quick', 'Rate ten hands') + '</div>' + btn('guide', 'How to play ' + DECKS.filter(function (d) { return d.id === myDeck(); })[0].n, '', myDeck() + ',-1') + '<div class="row">' + (R.list.length ? btn('habits', 'Your habits') : '') + btn('settings', 'Settings') + '</div></div>' +
+      (set.q ? '<p class="mut sm" style="margin:10px 0 0;text-align:center">Quiet opponents are on. Settings has the switch.</p>' : '') + (log.length ? '<h3>Your last games</h3>' + gameTable(log) : '') + '</div>';
+  }
+  /* Everything you set once, and how the app works. */
+  function settingsView() {
+    return head('Settings') + '<div class="scroll text"><div class="stack">' +
       '<div class="sw"><span>Opponents<br><span class="mut sm">' + (set.q ? 'They do nothing. Good for learning a combo.' : 'Real decks. They attack, block and cast spells.') + '</span></span><span class="seg">' + [['0', 'Real'], ['1', 'Quiet']].map(function (o) { return '<button class="' + (String(set.q ? 1 : 0) === o[0] ? 'on' : '') + '" data-do="quiet" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>' +
       (!set.q ? '' : '<button class="sw" role="switch" aria-checked="' + !!set.tr + '" data-do="trouble"><span>Trouble<br><span class="mut sm">Now and then someone removes a creature or clears the board</span></span><i></i></button>') +
       '<button class="sw" role="switch" aria-checked="' + (!!set.send && !!set.addr) + '" data-do="sendsw"><span>Send results to Claude<br><span class="mut sm" id="sendnote">' + esc(sendNote()) + '</span></span><i></i></button>' +
-      '<div class="sw"><span>Screen</span><span class="seg">' + [['auto', 'Automatic'], ['phone', 'Phone'], ['big', 'Big']].map(function (o) { return '<button class="' + ((set.scr || 'auto') === o[0] ? 'on' : '') + '" data-do="screen" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>' +
-      '<div class="row">' + btn('new', 'New game', G && !G.logged ? '' : 'go') + btn('quick', 'Rate ten hands') + '</div>' + (R.list.length ? btn('habits', 'Your habits') : '') + '</div>' +
-      (log.length ? '<h3>Your last games</h3>' + gameTable(log) : '') +
+      '<div class="sw"><span>Screen</span><span class="seg">' + [['auto', 'Automatic'], ['phone', 'Phone'], ['big', 'Big']].map(function (o) { return '<button class="' + ((set.scr || 'auto') === o[0] ? 'on' : '') + '" data-do="screen" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>' + '</div>' +
       '<h3>How it works</h3><div class="sm mut"><p>Ann plays Millicent\'s Spirits, Bob plays Strefan\'s Vampires and Cal plays Lathril\'s Elves. Each is a real 100-card deck at the same power level as yours. They play lands, cast what they can afford, attack you or each other, and block. They don\'t bluff, and apart from Ann\'s counterspells they cast nothing on your turn.</p><p>The coach lists the sensible ways to play your turn, then plays on from each one hundreds of times with random draws, and picks the one that wins most often. With quiet opponents it picks the one that wins soonest.</p><p>It never looks at your next card. It only knows what you know.</p><p>It doesn\'t know what is in their hands either.</p><p>Quiet opponents build a plain board so your cards have targets. They never attack, block or answer you.</p><p>Vorinclex doubles Fynn\'s poison in this app. No official ruling confirms that, so agree on it with your table.</p><p>Card pictures come from Scryfall. This is unofficial fan content, not made or approved by Wizards of the Coast.</p></div></div>';
   }
 
@@ -464,11 +468,15 @@
   }
 
   // ---- drawing the screen
-  function bottom_() { var short = navigator.standalone === true && innerHeight > innerWidth && screen.height - innerHeight > 20; document.documentElement.style.setProperty('--sb', short ? '6px' : 'env(safe-area-inset-bottom)'); }
+  /* From the Home Screen an iPhone sometimes says the screen is shorter than it is, by the height of the clock bar, and leaves that strip empty at the bottom.
+     A page that only scrolls is made that much taller, with the same room under its last line. Pages with buttons at the bottom end above the strip. */
+  function bottom_() {
+    var gap = navigator.standalone === true && innerHeight > innerWidth ? screen.height - innerHeight : 0, r = document.documentElement.style, a = $('app'); r.setProperty('--sb', gap > 20 ? '6px' : 'env(safe-area-inset-bottom)'); r.setProperty('--gap', gap > 20 && gap < 120 ? gap + 'px' : '0px'); a.className = a.querySelector('.scroll') && !a.querySelector('.foot,.play') ? 'full' : ''; if (scrollY) scrollTo(0, 0);
+  }
   function draw() {
     var keepS = document.querySelector('.hand'), x = keepS ? keepS.scrollTop : 0, b = document.querySelector('.board'), y = b ? b.scrollTop : 0, h;
-    h = view === 'home' ? home() : view === 'habits' ? habits() : view === 'hand' ? handView() : view === 'bottom' ? bottomView() : view === 'review' ? review() : view === 'over' ? overView() : view === 'quick' ? quickView() : view === 'quickdone' ? quickDone() : playView();
-    bottom_(); document.body.className = big() ? 'xl' : ''; shape = big() + '' + wide(); $('app').innerHTML = h; fit(); if ((keepS = document.querySelector('.hand'))) keepS.scrollTop = x; if ((b = document.querySelector('.board'))) b.scrollTop = y;
+    h = view === 'home' ? home() : view === 'settings' ? settingsView() : view === 'habits' ? habits() : view === 'hand' ? handView() : view === 'bottom' ? bottomView() : view === 'review' ? review() : view === 'over' ? overView() : view === 'quick' ? quickView() : view === 'quickdone' ? quickDone() : playView();
+    document.body.className = big() ? 'xl' : ''; shape = big() + '' + wide(); $('app').innerHTML = h; bottom_(); fit(); if ((keepS = document.querySelector('.hand'))) keepS.scrollTop = x; if ((b = document.querySelector('.board'))) b.scrollTop = y;
     var o = '', inner = document.querySelector('.sheet .in'), sy = inner ? inner.scrollTop : 0, was = $('over').dataset.k || '', kind = '';
     if (zoom) { o = zoomSheet(); kind = 'zoom'; }
     else if (view === 'play' && G.s.pend.length && !(sheet && (sheet.t === 'peek' || sheet.t === 'hint' || sheet.t === 'card' || sheet.t === 'foe' || sheet.t === 'guide'))) { o = pendSheet(); kind = 'p' + G.s.pend[0].k + (sheet ? sheet.t : ''); }
@@ -486,7 +494,7 @@
     screen: function (x) { set.scr = x; sevenW = 0; store('cp-set', set); }, quiet: function (a) { set.q = +a; store('cp-set', set); }, trouble: function () { set.tr = set.tr ? 0 : 1; store('cp-set', set); }, 'new': function () { newGame(); }, quick: quickStart,
     hint: function () { G.hint = Math.max(G.hint | 0, 1); sheet = { t: 'hint' }; save(); if (!comboHint()) getHint(sheet); }, hinthow: function () { sheet.how = Z.lesson(G.s); }, building: function () { sheet = { t: 'lesson', l: Z.lesson(G.s) }; }, claim: function () { record(); rec(G.s, { t: 'claim' }); over(); },
     hintplay: function () { G.hint = 2; save(); var sh = sheet; if (sh.got && sh.got.steps) { sh.play = sh.got; return; } sh.play = { wait: 1 }; if (!comboHint()) { if (sh.got) getHint(sh); return; } ask({ cmd: 'hint', id: ++nid, start: plain(G.s) }, function (r) { sh.play = r || { wait: 0 }; if (sheet === sh) draw(); }); },
-    habdeck: function (a) { habDeck = a; }, habmode: function (a) { habMode = +a; }, habits: function () { view = 'habits'; copied = ''; }, copynew: function () { copy(fresh()); }, copyall: function () { copy(R.list); },
+    habdeck: function (a) { habDeck = a; }, habmode: function (a) { habMode = +a; }, habits: function () { view = 'habits'; copied = ''; }, settings: function () { view = 'settings'; }, copynew: function () { copy(fresh()); }, copyall: function () { copy(R.list); },
     keep: function () { handPick(true); }, mull: function () { handPick(false); }, handon: handOn, bottom: function (a) { bottom(M.legal(G.s)[+a]); },
     qkeep: function () { quickPick(true); }, qmull: function () { quickPick(false); }, qnext: quickNext,
     flip: function (a) { var w = sheet && sheet.row, i = w ? w.i + +a : -1; if (!w || !w.l[i]) return; DO[w.l[i].d](w.l[i].a); sheet.row = { l: w.l, i: i }; side = +a; },
@@ -529,14 +537,14 @@
     document.addEventListener('click', function (e) { if (swiped) { e.stopPropagation(); e.preventDefault(); } }, true);
     addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('role') === 'button') { e.preventDefault(); e.target.click(); return; } if (row() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { DO.flip(e.key === 'ArrowLeft' ? -1 : 1); draw(); } });
   })();
-  var sized; addEventListener('resize', function () { clearTimeout(sized); sized = setTimeout(function () { sevenW = 0; if (shape !== big() + '' + wide()) draw(); else fit(); }, 80); });
+  var sized; addEventListener('resize', function () { clearTimeout(sized); sized = setTimeout(function () { sevenW = 0; bottom_(); if (shape !== big() + '' + wide()) draw(); else fit(); }, 80); });
   if (G && (G.v !== 1 || !G.s || !M.DECKS[G.s.deck])) G = null;
   if (G) try { // a game saved by an older version: fill in what it didn't know about
     G.s = M.clone(G.s); if (G.start) G.start = M.clone(G.start); (G.undo || []).forEach(function (u) { u.s = M.clone(u.s); }); (G.segs || []).forEach(function (g) { g.start = M.clone(g.start); g.states = g.states.map(M.clone); });
   } catch (e) { G = null; }
   draw();
   if (G && G.s && G.s.fi) G.hist.forEach(function (h) { h.s = X.score(h.l, 1); }); // a game begun before the gentler scale
-  R.open().then(function () { moveOld(); R.send(); if (view === 'home') draw(); }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
+  R.open().then(function () { moveOld(); R.send(); if (view === 'home' || view === 'settings') draw(); }); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(function () { return caches.open('commander-pics'); }).then(function (c) { // keep every picture on the phone, one at a time
     var l = Object.keys(M.PICS), i = 0, miss = 0;
     (function next() { if (i >= l.length || miss > 3) return; var u = PIC + M.PICS[l[i++]]; c.match(u).then(function (hit) { return hit || fetch(u, { mode: 'cors', credentials: 'omit' }).then(function (r) { if (r.ok) return c.put(u, r); }); }).catch(function () { miss++; }).then(next); })();

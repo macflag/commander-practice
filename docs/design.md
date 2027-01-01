@@ -16,7 +16,7 @@ it is the chance to win instead, see below.) Every trial shuffles
 the unseen cards again, with the same shuffles for every line, so it never uses a card the player couldn't know and the
 comparison is fair.
 
-**Opponents** come in two kinds, picked on the home screen.
+**Opponents** come in two kinds, picked in Settings.
 
 *Real* (the default). Ann plays Millicent's Spirits, Bob Strefan's Vampires and Cal Lathril's Elves: legal 100-card Bracket 3
 decks built from the usual lists for those commanders. `foe-cards.js` has the lists and sizes, `foe-fx.js` what every card does,
@@ -92,6 +92,10 @@ Cards are always shown whole. Lands are smaller than the rest. Only a very full 
 
 **Looking through cards.** A tapped card remembers the row it came from (`rowOf` in `app.js`): the hand, the opening hand, your
 table or an opponent's. Swipe, the arrows beside Close, or the arrow keys go to the next one. A swipe is never a tap.
+
+**The first page** is for playing: New game has to show without scrolling on a phone, also with a game to carry on. Anything you set once goes in Settings.
+Pages that only scroll run to the bottom edge of the screen. From the Home Screen an iPhone sometimes reports a height that is short by the clock bar;
+`bottom_` in `app.js` makes up for it, and `node tests/browser.js settings` imitates it.
 
 **Aiming.** `targetSheet` in `app.js` shows everything a card can hit as a card, the opponents' too, with its size right now. A fight asks which of
 yours first, then whom. Wherever a tap picks a card, the magnifier (`mag`) opens it without picking it.
