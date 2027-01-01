@@ -29,6 +29,16 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     return B.cost(t);
   };
 
+  /* What happens before your next turn, n times from action a: how often you die, and on whose turn (the fourth is your own). till: when to stop. */
+  B.round = function (s, a, n, seed, till) {
+    var P = M.PLAY[s.deck], o = { n: 0, dead: 0, by: [0, 0, 0, 0] };
+    while (o.n < n && !(till && o.n >= 8 && Date.now() > till)) {
+      var t = M.clone(s), q = 0; M.reshuffleUnseen(t, seed + o.n * 7919); t.fast = 1; M.apply(t, a);
+      while (!t.over && t.turn === s.turn && q++ < 600) M.apply(t, P.step(t));
+      o.n++; if (t.over < 0) { o.dead++; o.by[t.act >= 0 ? t.act : 3]++; }
+    } return o;
+  };
+
   // ---- telling positions apart
   function key(s) {
     var late = s.ph !== 'm1' && s.ph !== 'cb' && s.ph !== 'da' && s.ph !== 'bc', raw = s.pend.length || s.atk;

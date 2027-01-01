@@ -18,7 +18,7 @@ has been opened with one. On an iPad or a computer it uses the whole window; the
 - `foes.js` the opponents' turns and all combat. `foe-cards.js` their three decks. `foe-fx.js` what each of their cards does. `odds.js` how good a position is.
 - `combo.js` Kefnet's six ways to win: the pieces, what finds them, the hint and the lesson.
 - `fynn-play.js`, `pantlaza-play.js`, `kefnet-play.js` quick stand-in players (`play-core.js` is what they share). `brain.js` compares ways to play a turn. `explain.js` scores and reasons. `tell.js` turns them into full sentences for the page after a turn. `casual.js` the manners of a casual table. `cant.js` says why an ability or a card can't be used right now; a new card with a condition needs its line there (a test checks).
-- `results.js` keeps every rated hand and turn on the device, finds habits, and makes the text to copy.
+- `results.js` keeps every rated hand and turn on the device, finds habits, and makes the text to copy. Each turn keeps the whole table too (`R.pack`, `R.unpack`), so it can be looked at again exactly. `R.fit` keeps a result within what the store takes.
 - `guides.js` how to play each deck, and what to search for. It is made from the written guides by `node tools/guides.js <guides> <Ms. Bumbleflower guide>`, and so is `bunny/book.js`: change the writing, not these files.
 - `app.js`, `index.html` the screens. `worker.js` runs the coach in the background. `sw.js` keeps it working offline; a new
   file has to be added to its list.

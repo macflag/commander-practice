@@ -31,6 +31,27 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   R.add = function (r) { r.at = r.at || Date.now(); R.list.push(r); if (!db) return Promise.resolve(r); var t = db.transaction('results', 'readwrite'); return req(t.objectStore('results').add(r)).then(function (n) { r.n = n; R.send(); return r; }, function () { R.failed = true; return r; }); };
   R.update = function (rs) { if (!db) return Promise.resolve(); var s = db.transaction('results', 'readwrite').objectStore('results'); return Promise.all(rs.filter(function (r) { return r.n; }).map(function (r) { return req(s.put(r)); })); };
 
+  // ---- the whole table in a result, so a turn can be looked at again exactly as it was
+  var PILES = ['hand', 'lib', 'grave', 'exile', 'imp', 'gr'], RAW = ['pend', 'later', 'atk', 'blk', 'inc'], LISTS = ['hand', 'lib', 'grave', 'exile', 'bf', 'pend', 'later', 'dr', 'used', 'gone', 'imp', 'fore'], NUMS = 'tp sk c m at pw tg kw an dm tok sz st n my cp qr w dk sh'.split(' ');
+  function two(k) { return (k < 36 ? '0' : '') + k.toString(36); } // a card in two letters
+  function pile(l) { return l.map(two).join(''); } function unpile(t) { return (t.match(/../g) || []).map(function (x) { return parseInt(x, 36); }); }
+  /* Something in play: its number, its card, then only what isn't zero: "3f,ck,tp1". The rare ones with cards under them stay as they are. */
+  function perm(p) { if (p.im || p.hold) return JSON.stringify(p); var o = [p.i.toString(36), two(p.k)]; if (p.o !== p.k) o.push('o' + p.o); NUMS.forEach(function (k) { if (p[k]) o.push(k + p[k]); }); return o.join(','); }
+  function unperm(t) { if (t.charAt(0) === '{') return JSON.parse(t); var l = t.split(','), p = { i: parseInt(l[0], 36), k: parseInt(l[1], 36), im: null, hold: null }; p.o = p.k; NUMS.forEach(function (k) { p[k] = 0; }); l.slice(2).forEach(function (x) { var m = /^([a-z]+)(-?\d+)$/.exec(x); p[m[1]] = +m[2]; }); return p; }
+  function shut(v) { var o = {}; Object.keys(v).forEach(function (k) { var w = v[k]; if (RAW.indexOf(k) >= 0) { if (w && !(k === 'later' && !w.length)) o[k] = w; return; } if (!w || (Array.isArray(w) && !w.length)) return; o[k] = k === 'bf' || k === 'gone' ? w.map(perm).join(';') : PILES.indexOf(k) >= 0 ? pile(w) : k === 'opp' ? w.map(shut) : w; }); return o; }
+  function open_(like, v) { var o = {}; Object.keys(like).concat(Object.keys(v)).forEach(function (k) { var w = v[k], z = like[k]; o[k] = w === undefined ? (Array.isArray(z) ? z.map(function () { return 0; }) : typeof z === 'number' ? 0 : typeof z === 'string' ? '' : null) : k === 'bf' || k === 'gone' ? w.split(';').map(unperm) : PILES.indexOf(k) >= 0 ? unpile(w) : w; }); return o; }
+  R.pack = function (s) { return shut(MTG.clone(s)); };
+  R.unpack = function (o) { var M = MTG, like = M.clone(M.newGame(o.deck, 1)), foe = like.opp[0]; LISTS.forEach(function (k) { like[k] = []; }); ['bf', 'hand', 'lib', 'gr', 'used'].forEach(function (k) { foe[k] = []; }); var t = open_(like, o); t.opp = o.opp.map(function (x) { return open_(foe, x); }); return M.clone(t); };
+  /* Each opponent's side in words: "Ann 34 life: Millicent 4/4, 3 Spirits 1/1, 5 lands". */
+  R.board = function (s) {
+    var M = MTG, C = M.CARDS; return s.opp.map(function (o, i) {
+      if (o.out) return M.OPP[i] + ' out'; var by = {}, l = [], lands = 0; o.bf.forEach(function (p) { if (C[p.k].ty & 1 && !M.isCreature(p)) { lands++; return; } var t = [C[p.k].n, (M.isCreature(p) ? ' ' + M.power(s, p) + '/' + M.tough(s, p) : '') + (p.tp ? ' tapped' : '')], q = t.join('|'); if (!by[q]) l.push(by[q] = { t: t, n: 0 }); by[q].n++; });
+      l = l.map(function (x) { return (x.n > 1 ? x.n + ' ' + x.t[0] + (/s$/.test(x.t[0]) ? '' : 's') : x.t[0]) + x.t[1]; }); if (lands) l.push(lands + (lands > 1 ? ' lands' : ' land')); return M.OPP[i] + ' ' + o.l + ' life: ' + (l.join(', ') || 'nothing');
+    });
+  };
+  /* The store takes 9000 characters for each result, and one that is too big would hold up all the others. What matters least goes first. */
+  R.fit = function (r) { function big() { return JSON.stringify(r).length > 8600; } if (big()) delete r.pos; if (big()) delete r.foes; if (big() && r.parts) r.parts = r.parts.map(function (p) { p = Object.assign({}, p); delete p.tell; return p; }); return r; };
+
   // ---- sending (off unless the player turns it on and gives the address)
   var busy = false, again = false;
   R.sending = { on: false, url: '', dev: '', trouble: '' }; R.changed = function () { };

@@ -110,7 +110,7 @@ word on the page. What a position is worth was learned from about 70,000 casual 
 **The page after a turn** (`tell.js`). One headline that says what to do, then what you did, what was better, why, and a rule to remember. Every step is folded away, with the
 ones that differ marked. `explain.js` finds the reasons; when there are several, `weigh` looks for the best line that does what you did on each point, and the one that costs
 the most is told in full. The others get a line. A sentence may only say what the table shows: "you couldn't pay for everything" is checked, and a big loss without a clear reason
-says so. `tests/tell.test.js` plays careless turns in all three decks and fails on a gap. Bunny Practice has its own version in `why.js`.
+says so. **Dying comes first:** against real opponents, when someone could reach you, `B.round` plays the opponents' next turns from both lines. If yours gets you killed clearly more often, the page says who does it, how often, and what keeps you alive: who to put out, who to keep home, or what to cast. When nothing clear does, the usual reason stays and only the numbers are added. `tests/alive.test.js` checks it. `tests/tell.test.js` plays careless turns in all three decks and fails on a gap. Bunny Practice has its own version in `why.js`.
 
 **Aiming.** `targetSheet` in `app.js` shows everything a card can hit as a card, the opponents' too, with its size right now. A fight asks which of
 yours first, then whom. Wherever a tap picks a card, the magnifier (`mag`) opens it without picking it.
