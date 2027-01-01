@@ -7,7 +7,6 @@ best play.
 1. Pick a deck, see seven cards, tap keep or new hand. That choice is rated.
 2. Play a turn by tapping cards. The app knows the rules for every card in the deck.
 3. End the turn: a score, the best play and why. Redo the turn or play on.
-4. A quick mode rates ten opening hands in a row.
 
 **How the best play is found.** `brain.js` lists the sensible ways to play up to the next unknown card or the end of the
 turn, then finishes the game from each one many times with `fynn-play.js`, a quick stand-in player. The value of a line is
@@ -93,7 +92,9 @@ Cards are always shown whole. Lands are smaller than the rest. Only a very full 
 **Looking through cards.** A tapped card remembers the row it came from (`rowOf` in `app.js`): the hand, the opening hand, your
 table or an opponent's. Swipe, the arrows beside Close, or the arrow keys go to the next one. A swipe is never a tap.
 
-**The first page** is for playing: New game has to show without scrolling on a phone, also with a game to carry on. Anything you set once goes in Settings.
+**The first page** reads from top to bottom: the game you're in, pick a deck, what you can do with that deck, how you've been doing. One button is bright at a time:
+Carry on when a game is going, otherwise New game. New game has to show without scrolling on a phone, and asks before it gives up a game. Anything you set once goes
+in Settings, behind the gear. (Results of kind `quick` come from a page for rating ten hands that was taken out on purpose; they still count.)
 Pages that only scroll run to the bottom edge of the screen. From the Home Screen an iPhone sometimes reports a height that is short by the clock bar;
 `bottom_` in `app.js` makes up for it, and `node tests/browser.js settings` imitates it.
 

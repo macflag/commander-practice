@@ -10,7 +10,7 @@
   DECKS.forEach(function (d) { if (!M.DECKS[d.id] || !M.PLAY[d.id]) { d.soon = 1; d.pic = ''; d.t = 'Not built yet.'; } });
   function D() { return M.DECKS[G.s.deck]; }
   function myDeck() { var d = set.deck || 'fynn'; return M.DECKS[d] && M.PLAY[d] ? d : 'fynn'; }
-  var set = load('cp-set', { tr: 0 }), G = load('cp-game', null), view = 'home', sheet = null, tab = null, jobs = {}, quick = null, sure = 0, zoom = '', zoomAt = 0; // zoom: a card opened over the attack or block screen
+  var set = load('cp-set', { tr: 0 }), G = load('cp-game', null), view = 'home', sheet = null, tab = null, jobs = {}, sure = 0, zoom = '', zoomAt = 0; // zoom: a card opened over the attack or block screen
 
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } }
   function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode or full: the game still plays */ } }
@@ -137,12 +137,6 @@
   }
   function bottom(a) { rec(G.s, a); if (!G.s.pend.length || G.s.turn) turnBegins(); save(); draw(); }
 
-  // ---- ten hands
-  function quickStart() { quick = { n: 0, list: [], s: null }; view = 'quick'; quickDeal(); }
-  function quickDeal() { quick.s = M.newGame(myDeck(), (Math.random() * 2147483647) | 0, { trouble: 1, fight: !set.q }); tab = null; draw(); }
-  function quickPick(kept) { tab = { wait: 1, kept: kept }; draw(); ask({ cmd: 'hand', id: ++nid, s: plain(quick.s), kept: kept }, function (r) { tab = { r: r, kept: kept }; if (r) logHand('quick', quick.s, kept, r); quick.list.push({ ok: !!r && r.loss === 0, s: r ? r.score : 0, hand: quick.s.hand.slice(), kept: kept }); draw(); }); }
-  function quickNext() { quick.n++; if (quick.n >= 10) { tab = null; view = 'quickdone'; draw(); } else quickDeal(); }
-
   // ---- pieces
   function card(k) { var d = C[k]; if (!M.PICS[d.n]) return '<span class="card"><span>' + esc(d.n) + '<br>' + esc(costText(d)) + '</span></span>'; return '<span class="card"><span>' + esc(d.n) + '<br>' + esc(costText(d)) + '</span><img src="' + PIC + M.PICS[d.n] + '" alt="' + esc(d.n) + '" crossorigin="anonymous" draggable="false" onerror="this.remove()"></span>'; }
   /* Your commander's cost right now, with two more for each time before. long: also say how it adds up. */
@@ -152,13 +146,16 @@
   function whose(s, r) { if (r[0] === 'o') return M.OPP[+r[1]]; var p = M.ref(s, r); return p ? M.OPP[p.w - 1] + '\'s ' + C[p.k].sn : 'it'; }
   function many(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
+  function going() { return !!G && !G.logged; }
+  var GEAR = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="2.3"/><path d="M12 2.6v2M12 19.4v2M2.6 12h2M19.4 12h2M5.35 5.35l1.45 1.45M17.2 17.2l1.45 1.45M5.35 18.65l1.45-1.45M17.2 6.8l1.45-1.45"/></svg>';
+  /* From top to bottom: the game you're in, pick a deck, what you can do with that deck, how you've been doing. One bright button at a time. */
   function home() {
-    var log = R.games(R.list).slice(-5).reverse();
-    return '<div class="scroll text"><h1>Commander Practice</h1><p class="mut">Play a deck alone. After each turn you see how you did and what the best play was.</p><div class="stack">' +
-      (G && !G.logged ? btn('resume', 'Carry on with ' + D().sn + ': turn ' + Math.max(1, G.s.turn), 'go') : '') +
-      '<div class="decks">' + DECKS.map(function (d) { var on = myDeck() === d.id; return '<button class="deck' + (on ? ' on' : '') + '" data-do="deck" data-arg="' + d.id + '"' + (d.soon ? ' disabled' : '') + '>' + (d.pic ? card(M.K[d.pic]) : '<span class="card"><span>' + d.n + '</span></span>') + '<span><b>' + d.n + '</b><span class="mut sm">' + d.t + '</span></span></button>'; }).join('') + '</div>' +
-      '<div class="row">' + btn('new', 'New game', G && !G.logged ? '' : 'go') + btn('quick', 'Rate ten hands') + '</div>' + btn('guide', 'How to play ' + DECKS.filter(function (d) { return d.id === myDeck(); })[0].n, '', myDeck() + ',-1') + '<div class="row">' + (R.list.length ? btn('habits', 'Your habits') : '') + btn('settings', 'Settings') + '</div></div>' +
-      (set.q ? '<p class="mut sm" style="margin:10px 0 0;text-align:center">Quiet opponents are on. Settings has the switch.</p>' : '') + (log.length ? '<h3>Your last games</h3>' + gameTable(log) : '') + '</div>';
+    var log = R.games(R.list).slice(-5).reverse(), on = going(), d = DECKS.filter(function (x) { return x.id === myDeck(); })[0];
+    return '<div class="scroll text home"><div class="hd"><h1>Commander Practice</h1><button class="gear" data-do="settings" aria-label="Settings">' + GEAR + '</button></div>' +
+      (on ? '<button class="carry go" data-do="resume"><span>Carry on<small>' + D().sn + ', ' + (G.s.turn ? 'turn ' + G.s.turn : 'choosing a hand') + '</small></span><i aria-hidden="true">›</i></button>' : '') +
+      '<div class="decks">' + DECKS.map(function (x) { var me = x === d; return '<button class="deck' + (me ? ' on' : '') + '" data-do="deck" data-arg="' + x.id + '" aria-pressed="' + me + '"' + (x.soon ? ' disabled' : '') + '>' + (x.pic ? card(M.K[x.pic]) : '<span class="card"><span>' + x.n + '</span></span>') + '<b>' + x.n + '</b></button>'; }).join('') + '</div><p class="mut about">' + d.t + '</p>' +
+      '<div class="stack">' + btn('new', on && sure ? 'Tap again to give up the game you\'re in' : 'New game with ' + d.n, 'main ' + (!on ? 'go' : sure ? 'no' : '')) + btn('guide', 'Deck guide', '', d.id + ',-1') + '</div>' + (set.q ? '<p class="mut sm about">Quiet opponents are on. Settings has the switch.</p>' : '') +
+      (R.list.length ? '<div class="sec"><h2>Your last games</h2><button data-do="habits">Your habits ›</button></div>' + (log.length ? gameTable(log) : '') : '') + '</div>';
   }
   /* Everything you set once, and how the app works. */
   function settingsView() {
@@ -183,14 +180,7 @@
     return head('Opening hand') + '<div class="scroll"><p class="mut">' + how + ' ' + D().sn + ' is always available. Tap a card to read it.</p>' + (tab && !tab.wait ? verdict(tab) : '') + sevenView(s) + '</div><div class="foot">' + (tab ? (tab.wait ? btn('', 'Rating your choice…', 'go wait', undefined, 1) : btn('handon', tab.kept ? (m > 1 ? 'Go on' : 'Start turn 1') : 'Deal a new hand', 'go')) : btn('mull', 'New hand', '', undefined, m >= 4) + btn('keep', 'Keep', 'go')) + '</div>';
   }
   function bottomView() { return head('Opening hand') + '<div class="scroll"><h2>' + esc(M.ask(G.s)) + '</h2><div class="pick">' + M.legal(G.s).map(function (a, i) { return '<button data-do="bottom" data-arg="' + i + '">' + card(a.k) + '</button>'; }).join('') + '</div></div>'; }
-  function quickView() {
-    return head('Hand ' + (quick.n + 1) + ' of 10') + '<div class="scroll"><p class="mut">' + M.DECKS[quick.s.deck].sn + '. Would you keep this as your first seven?</p>' + (tab && !tab.wait ? verdict(tab) : '') + sevenView(quick.s) + '</div><div class="foot">' + (tab ? (tab.wait ? btn('', 'Rating your choice…', 'go wait', undefined, 1) : btn('qnext', quick.n === 9 ? 'See how you did' : 'Next hand', 'go')) : btn('qmull', 'New hand') + btn('qkeep', 'Keep', 'go')) + '</div>';
-  }
-  function quickDone() {
-    var ok = quick.list.filter(function (x) { return x.ok; }).length;
-    return head('Ten hands') + '<div class="scroll text"><div class="rate">' + ring(average(quick.list)) + '<div><h2>' + ok + ' of 10 right</h2><div class="mut sm">Close calls count as right either way.</div></div></div><table class="hist"><tr><th>Hand</th><th>You</th><th>Rating</th></tr>' +
-      quick.list.map(function (x) { var l = x.hand.filter(function (k) { return C[k].ty & 1; }).length; return '<tr><td>' + many(l, 'land') + '</td><td>' + (x.kept ? 'Kept' : 'New hand') + '</td><td>' + x.s + '</td></tr>'; }).join('') + '</table><p></p><div class="row">' + btn('home', 'Home') + btn('quick', 'Ten more', 'go') + '</div></div>';
-  }
+
   function head(t, right) { return '<div class="top"><button data-do="home" aria-label="Home">‹ Home</button><span class="sp"></span><b>' + t + '</b><span class="sp"></span>' + (right || '<span style="min-width:44px"></span>') + '</div>'; }
 
   /* What an opponent has, the same cards together, the most important first. */
@@ -464,7 +454,7 @@
   function moreSheet() {
     var s = G.s; function names(a) { return a.length ? M.group(a.map(function (k) { return C[k].n; })) : 'Nothing'; }
     return show('<h2>This game</h2><p class="sm"><b>Graveyard</b><br><span class="mut">' + esc(names(s.grave)) + '</span></p>' + (s.exile.length ? '<p class="sm"><b>Exiled</b><br><span class="mut">' + esc(names(s.exile)) + '</span></p>' : '') + '<p class="sm"><b>Library</b><br><span class="mut">' + many(s.lib.length, 'card') + (s.kt ? '. Top card: ' + esc(C[s.lib[s.lib.length - 1]].n) : '') + '</span></p><h3>What happened</h3><div class="log">' + G.log.slice(-60).map(function (t) { return t[0] === '—' ? '<b>' + esc(t.replace(/—/g, '').trim()) + '</b>' : esc(t) + '<br>'; }).join('') + '</div>',
-      '<div class="stack">' + btn('guide', 'How to play ' + D().sn, '', s.deck + ',-1') + btn('restart', sure ? 'Tap again to give up this game' : 'New game', sure ? 'no' : '') + btn('close', 'Close') + '</div>');
+      '<div class="stack">' + btn('guide', 'Deck guide', '', s.deck + ',-1') + btn('restart', sure ? 'Tap again to give up this game' : 'New game', sure ? 'no' : '') + btn('close', 'Close') + '</div>');
   }
 
   // ---- drawing the screen
@@ -475,7 +465,7 @@
   }
   function draw() {
     var keepS = document.querySelector('.hand'), x = keepS ? keepS.scrollTop : 0, b = document.querySelector('.board'), y = b ? b.scrollTop : 0, h;
-    h = view === 'home' ? home() : view === 'settings' ? settingsView() : view === 'habits' ? habits() : view === 'hand' ? handView() : view === 'bottom' ? bottomView() : view === 'review' ? review() : view === 'over' ? overView() : view === 'quick' ? quickView() : view === 'quickdone' ? quickDone() : playView();
+    h = view === 'home' ? home() : view === 'settings' ? settingsView() : view === 'habits' ? habits() : view === 'hand' ? handView() : view === 'bottom' ? bottomView() : view === 'review' ? review() : view === 'over' ? overView() : playView();
     document.body.className = big() ? 'xl' : ''; shape = big() + '' + wide(); $('app').innerHTML = h; bottom_(); fit(); if ((keepS = document.querySelector('.hand'))) keepS.scrollTop = x; if ((b = document.querySelector('.board'))) b.scrollTop = y;
     var o = '', inner = document.querySelector('.sheet .in'), sy = inner ? inner.scrollTop : 0, was = $('over').dataset.k || '', kind = '';
     if (zoom) { o = zoomSheet(); kind = 'zoom'; }
@@ -491,12 +481,12 @@
     home: function () { view = 'home'; sheet = null; tab = null; }, resume: function () { view = G.back || 'play'; tab = null; if (G.s.ph === 'mull') view = 'hand'; else if (!G.s.turn) view = 'bottom'; else { view = roundOver() ? 'review' : 'play'; if (roundOver()) { G.fin = 1; logTurn(); } revive(); } },
     deck: function (a) { set.deck = a; store('cp-set', set); }, sendsw: function () { if (set.send && set.addr) set.send = 0; else if (set.addr) set.send = 1; else { sheet = { t: 'send' }; return; } store('cp-set', set); sendSet(); R.send(); },
     sendsave: function () { var u = R.address(($('addr') || {}).value); if (!u) { sheet = { t: 'send', bad: 1, was: ($('addr') || {}).value }; return; } set.addr = u; set.send = 1; store('cp-set', set); sendSet(); sheet = null; R.send(); },
-    screen: function (x) { set.scr = x; sevenW = 0; store('cp-set', set); }, quiet: function (a) { set.q = +a; store('cp-set', set); }, trouble: function () { set.tr = set.tr ? 0 : 1; store('cp-set', set); }, 'new': function () { newGame(); }, quick: quickStart,
+    screen: function (x) { set.scr = x; sevenW = 0; store('cp-set', set); }, quiet: function (a) { set.q = +a; store('cp-set', set); }, trouble: function () { set.tr = set.tr ? 0 : 1; store('cp-set', set); }, 'new': function () { if (view === 'home' && going() && G.s.turn && !sure) { sure = 1; return; } sure = 0; newGame(); },
     hint: function () { G.hint = Math.max(G.hint | 0, 1); sheet = { t: 'hint' }; save(); if (!comboHint()) getHint(sheet); }, hinthow: function () { sheet.how = Z.lesson(G.s); }, building: function () { sheet = { t: 'lesson', l: Z.lesson(G.s) }; }, claim: function () { record(); rec(G.s, { t: 'claim' }); over(); },
     hintplay: function () { G.hint = 2; save(); var sh = sheet; if (sh.got && sh.got.steps) { sh.play = sh.got; return; } sh.play = { wait: 1 }; if (!comboHint()) { if (sh.got) getHint(sh); return; } ask({ cmd: 'hint', id: ++nid, start: plain(G.s) }, function (r) { sh.play = r || { wait: 0 }; if (sheet === sh) draw(); }); },
     habdeck: function (a) { habDeck = a; }, habmode: function (a) { habMode = +a; }, habits: function () { view = 'habits'; copied = ''; }, settings: function () { view = 'settings'; }, copynew: function () { copy(fresh()); }, copyall: function () { copy(R.list); },
     keep: function () { handPick(true); }, mull: function () { handPick(false); }, handon: handOn, bottom: function (a) { bottom(M.legal(G.s)[+a]); },
-    qkeep: function () { quickPick(true); }, qmull: function () { quickPick(false); }, qnext: quickNext,
+
     flip: function (a) { var w = sheet && sheet.row, i = w ? w.i + +a : -1; if (!w || !w.l[i]) return; DO[w.l[i].d](w.l[i].a); sheet.row = { l: w.l, i: i }; side = +a; },
     see: function (a) { sheet = { t: 'card', k: +a }; }, card: function (a) { sheet = { t: 'card', k: +a, from: 'h' }; }, cmd: function () { sheet = { t: 'card', k: M.DECKS[G.s.deck].cmd, from: 'c' }; }, topc: function () { sheet = { t: 'card', k: G.s.lib[G.s.lib.length - 1], from: 't' }; },
     zone: function (a) { a = a.split(','); sheet = { t: 'card', k: +a[0], from: a[1] }; }, perm: function (a) { var p = M.byId(G.s, +a); sheet = { t: 'card', k: p.k, perm: p.i }; }, targets: function (a) { sheet = { t: 'targets', acts: JSON.parse(a) }; },
@@ -513,7 +503,7 @@
   /* After the app was closed: ask again for ratings that never came back. */
   function revive() { G.segs.forEach(function (g) { if (g.res || jobs[g.id]) return; g.id = ++nid; if (g.shut) shut(g); else ask({ cmd: 'look', id: g.id, start: g.start }); }); }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-do]'); if (!b || b.disabled) return; var f = DO[b.dataset.do]; if (!f) return; if (b.dataset.do !== 'restart') sure = 0;
+    var b = e.target.closest('[data-do]'); if (!b || b.disabled) return; var f = DO[b.dataset.do]; if (!f) return; if (!/^(restart|new)$/.test(b.dataset.do)) sure = 0;
     var w = rowOf(b); f(b.dataset.arg); if (b.dataset.do !== 'zoom') zoom = ''; if (w && sheet && sheet.t === 'card') sheet.row = w; draw();
   });
   // Swipe through the cards; the card follows the finger, and a swipe never counts as a tap. Fingers go through touch events:
