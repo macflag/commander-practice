@@ -93,6 +93,15 @@ Cards are always shown whole. Lands are smaller than the rest. Only a very full 
 **Looking through cards.** A tapped card remembers the row it came from (`rowOf` in `app.js`): the hand, the opening hand, your
 table or an opponent's. Swipe, the arrows beside Close, or the arrow keys go to the next one. A swipe is never a tap.
 
+**Aiming.** `targetSheet` in `app.js` shows everything a card can hit as a card, the opponents' too, with its size right now. A fight asks which of
+yours first, then whom. Wherever a tap picks a card, the magnifier (`mag`) opens it without picking it.
+
+**Guides.** `guides.js` holds a guide for each deck. Every card named in the text opens when tapped (`gtext`). While you search your library, or turn over
+a free card with Pantlaza, `guideHelp` finds the part about that card: a heading in the guide that names it. It lists situations and lets the player
+judge which one they're in, so it doesn't count as a hint. A new card that searches needs a heading in the guide; `node tests/browser.js guide` plays
+games and fails if one has no help. `tests/guides.test.js` checks that every tip is a card that search can find.
+The search tips were measured: about 1,000 positions from simulated games, each choice played on many times, both four turns ahead and to the end of the game.
+
 **Hints.** Every deck has one. `X.plan` says where you stand, and `X.nudge` turns the coach's best play into a push in the right
 direction that names no card; it uses the look already made for this part of the turn. Kefnet's hint is about his combos instead,
 except in a fight.
@@ -129,6 +138,9 @@ Every pick-one screen has Hint too. Their cards are listed with what they do; th
 without the pick (`GUIDE.whyRemove`). Nothing is sorted before she asks.
 
 **One friend at full strength** is `{ only, foeLife: 40 }` with no `ease`. What counts toward winning there was learned separately (`bumblex`).
+
+**Her deck guide** is `bunny/book.js`, opened from Lessons and the menu. It isn't on the front page, which stays at five things on purpose. Every card a line
+names is shown under it (`named` in `bunny/app.js`).
 
 **Step-by-step help** is off unless switched on, and always on in the guided game under Lessons. Then the bunny says the next thing to do
 and why, and one thing on the screen glows. The guided game has a planned order of cards (`GUIDE.firstGame`), so each new idea arrives on its own; a
