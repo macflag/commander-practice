@@ -280,8 +280,8 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
     var L = Math.max(0, Math.min(60, s.life)), est = P.est ? Math.min(12, P.est(s)) : 0;
     x.push(L / 40, Math.min(1, L / 12), Math.sqrt(my) / 5, my / 50, myP / 20, fly / 15, Math.min(lands, 8) / 8, Math.min(9, s.hand.length) / 7, other / 12, eng, cmd, hc / 8, n === 1 ? 1 : 0, n === 2 ? 1 : 0, life / 120, pz / 30, pzTop / 10, low / 40, Math.sqrt(all) / 10, top / 60, hit / 40, Math.min(3, hit / (L + 1)), Math.min(3, big / (L + 1)), Math.min(12, s.rd) / 10, est / 10, est ? 1 / est : 0, Math.min(3, myP * 3 / (life + 1)), s.xt ? 1 : 0); return x;
   };
-  /* Which kind of game this is, for looking up what was learned about it: 1 and 2 are the gentle ones, x is one opponent at full strength. */
-  F.level = function (s) { var o = s.opp; return s.ez || ((o[0].out === 99) + (o[1].out === 99) + (o[2].out === 99) === 2 ? 'x' : ''); };
+  /* Which kind of game this is, for looking up what was learned about it: 1 and 2 are the gentle ones, x is one opponent at full strength, N is a casual table. */
+  F.level = function (s) { var o = s.opp; return s.nice ? 'N' : s.ez || ((o[0].out === 99) + (o[1].out === 99) + (o[2].out === 99) === 2 ? 'x' : ''); };
   /* Your chance to win from here, 0 to 1. */
   F.odds = function (s) { if (s.over > 0) return 1; if (s.over < 0) return 0; var x = F.view(s), w = (M.ODDS || {})[s.deck + F.level(s)] || (M.ODDS || {})[s.deck], z = 0; if (!w) return 0.3; for (var i = 0; i < x.length; i++) z += x[i] * w[i]; return 1 / (1 + Math.exp(-z)); };
 

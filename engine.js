@@ -63,7 +63,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     var D = M.DECKS[deckId], s = {
       deck: deckId, rs: seed | 0, turn: 0, ph: 'mull', life: 40, hand: [], lib: D.list.slice(), kt: 0, kb: 0, grave: [], exile: [],
       cz: 1, tax: 0, bf: [], opp: [], pool: [0, 0, 0, 0, 0, 0], ld: 0, nid: 1, pend: [], later: [], atk: null, went: 0, rev: 0, dr: [], saw: 0, mul: 0,
-      tr: opt && opt.trouble ? 1 : 0, sp: 0, over: 0, rd: 0, xt: 0, xn: 0, sc: 0, tide: 0, used: [], gone: [], oi: 0, fi: 0, fst: 0, lt: [0, 0, 0, 0], cdt: [0, 0, 0], fog: 0, blk: null, inc: null, act: -1, owe: 0, bless: 0, imp: [], fore: [], nomax: 0, md: 0, gk: 0, lg: 0, mon: 0, pm: 0, ez: opt && opt.ease | 0, log: null
+      tr: opt && opt.trouble ? 1 : 0, sp: 0, over: 0, rd: 0, xt: 0, xn: 0, sc: 0, tide: 0, used: [], gone: [], oi: 0, fi: 0, fst: 0, lt: [0, 0, 0, 0], cdt: [0, 0, 0], fog: 0, blk: null, inc: null, act: -1, owe: 0, bless: 0, imp: [], fore: [], nomax: 0, md: 0, gk: 0, lg: 0, mon: 0, pm: 0, ez: opt && opt.ease | 0, nice: opt && opt.nice ? 1 : 0, log: null
     };
     for (var i = 0; i < 3; i++) s.opp.push({ l: 40, p: 0, cd: 0, out: 0, bf: [], hand: [], lib: [], gr: [], cz: 1, tax: 0, ld: 0, lost: 0, dr: 0, fl: 0, ex: 0, used: [] });
     if (opt && opt.fight) { M.F.setup(s); s.tr = 1; if (opt.only !== undefined) M.F.solo(s, opt.only, opt.foeLife); }
@@ -88,7 +88,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
       deck: s.deck, rs: s.rs, turn: s.turn, ph: s.ph, life: s.life, hand: s.hand.slice(), lib: s.lib.slice(), kt: s.kt, kb: s.kb,
       grave: s.grave.slice(), exile: s.exile.slice(), cz: s.cz, tax: s.tax, bf: bf, opp: opp, pool: s.pool.slice(), ld: s.ld, nid: s.nid,
       pend: s.pend.length ? JSON.parse(JSON.stringify(s.pend)) : [], later: s.later && s.later.length ? JSON.parse(JSON.stringify(s.later)) : [], atk: s.atk ? s.atk.map(function (a) { return a.slice(); }) : null,
-      went: s.went, rev: s.rev, dr: s.dr.slice(), saw: s.saw, mul: s.mul, tr: s.tr, sp: s.sp | 0, over: s.over, rd: s.rd === undefined ? Math.max(0, s.turn - 1) : s.rd, xt: s.xt | 0, xn: s.xn | 0, sc: s.sc | 0, tide: s.tide | 0, used: s.used ? s.used.slice() : [], gone: s.gone && s.gone.length ? copyPerms(s.gone) : [], oi: s.oi | 0, fi: s.fi | 0, fst: s.fst | 0, lt: s.lt ? s.lt.slice() : [0, 0, 0, 0], cdt: s.cdt ? s.cdt.slice() : [0, 0, 0], fog: s.fog | 0, blk: s.blk ? JSON.parse(JSON.stringify(s.blk)) : null, inc: s.inc ? { i: s.inc.i, d: s.inc.d, a: s.inc.a.slice() } : null, act: s.act === undefined ? -1 : s.act, owe: s.owe | 0, bless: s.bless | 0, imp: s.imp ? s.imp.slice() : [], fore: s.fore ? s.fore.map(function (x) { return x.slice(); }) : [], nomax: s.nomax | 0, md: s.md | 0, gk: s.gk | 0, lg: s.lg | 0, mon: s.mon | 0, pm: s.pm | 0, ez: s.ez | 0, log: null
+      went: s.went, rev: s.rev, dr: s.dr.slice(), saw: s.saw, mul: s.mul, tr: s.tr, sp: s.sp | 0, over: s.over, rd: s.rd === undefined ? Math.max(0, s.turn - 1) : s.rd, xt: s.xt | 0, xn: s.xn | 0, sc: s.sc | 0, tide: s.tide | 0, used: s.used ? s.used.slice() : [], gone: s.gone && s.gone.length ? copyPerms(s.gone) : [], oi: s.oi | 0, fi: s.fi | 0, fst: s.fst | 0, lt: s.lt ? s.lt.slice() : [0, 0, 0, 0], cdt: s.cdt ? s.cdt.slice() : [0, 0, 0], fog: s.fog | 0, blk: s.blk ? JSON.parse(JSON.stringify(s.blk)) : null, inc: s.inc ? { i: s.inc.i, d: s.inc.d, a: s.inc.a.slice() } : null, act: s.act === undefined ? -1 : s.act, owe: s.owe | 0, bless: s.bless | 0, imp: s.imp ? s.imp.slice() : [], fore: s.fore ? s.fore.map(function (x) { return x.slice(); }) : [], nomax: s.nomax | 0, md: s.md | 0, gk: s.gk | 0, lg: s.lg | 0, mon: s.mon | 0, pm: s.pm | 0, ez: s.ez | 0, nice: s.nice | 0, log: null
     };
   };
   function say(s, t) { if (s.log) s.log.push(t); }
@@ -290,12 +290,12 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
   /* Always picks everything worth adding to: opponents with poison, your +1/+1 counters, their -1/-1 counters. */
   function proliferate(s, times) {
     for (var t = 0; t < (times || 1); t++) {
-      var v = vor(s), i;
-      for (i = 0; i < s.opp.length; i++) { var o = s.opp[i]; if (o.out) continue; if (o.p > 0) { o.p += v; } if (!wants(s)) o.bf.forEach(function (p) { if (p.m > 0) p.m += v; }); checkOut(s, o); }
+      var v = vor(s), i, spare = s.nice && M.NICE ? M.NICE.spare(s, v) : []; // at a casual table you leave out someone it would put out too early
+      for (i = 0; i < s.opp.length; i++) { var o = s.opp[i]; if (o.out) continue; if (o.p > 0 && spare.indexOf(i) < 0) { o.p += v; } if (!wants(s)) o.bf.forEach(function (p) { if (p.m > 0) p.m += v; }); checkOut(s, o); }
       fallFoes(s);
       for (i = 0; i < s.bf.length; i++) if (s.bf[i].c > 0) s.bf[i].c += v;
     }
-    say(s, 'Proliferate' + (times === 2 ? ' twice' : '') + ': ' + oppPoison(s) + '.');
+    say(s, 'Proliferate' + (times === 2 ? ' twice' : '') + ': ' + oppPoison(s) + '.' + (spare.length ? ' You leave ' + M.group(spare.map(function (j) { return M.OPP[j]; })) + ' out of it, so nobody goes out early.' : ''));
   }
   function oppPoison(s) { return s.opp.map(function (o, i) { return M.OPP[i] + ' ' + (o.out ? 'out' : o.p); }).join(', '); }
   function life(s, n) { if (n < 0 && s.fi) { M.F.lose(s, -1, -n); return; } s.life += n; if (n > 0) s.lg += n; if (s.life <= 0 && !s.over) { s.over = -1; say(s, 'You ran out of life.'); } }

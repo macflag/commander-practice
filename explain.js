@@ -12,7 +12,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
 
   function labels(p) {
     var o = []; p.acts.forEach(function (a, i) {
-      if (a.t === 'dmg') return; var t = M.label(p.states[i], a), e = p.states[i].pend[0];
+      if (a.t === 'dmg') return; var t = M.label(p.states[i], a), e = p.states[i].pend[0]; if (a.t === 'cast' && a.k === M.DECKS[p.states[0].deck].cmd && M.on(p.states[0], a.k)) t += ' again'; // he left play during this line
       if (a.t === 'ch' && e && e.k !== 'respond' && e.k !== 'block' && o.length) o[o.length - 1] += ' → ' + t; else o.push(t);
     }); return o;
   }
@@ -86,7 +86,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       var need = Math.min.apply(null, saves.map(function (k) { return C[k].c.tot; })); if (M.manaLeft(endB) >= need && M.manaLeft(endY) < need) add('hold', 'Keep ' + (need === 1 ? 'one mana' : need + ' mana') + ' for ' + C[saves[0]].n + '. Someone could remove your best creature before your next turn.');
     }
     // cards the best line uses and you didn't, most useful first
-    var x = M.PLAY[start.deck].look(start), miss = Object.keys(b.cast).filter(function (k) { return y.cast[k] === undefined; }).sort(function (p, q) { return M.PLAY[start.deck].worth(start, q, x) - M.PLAY[start.deck].worth(start, p, x); });
+    var x = M.PLAY[start.deck].look(start), miss = Object.keys(b.cast).filter(function (k) { return y.cast[k] === undefined && !(+k === M.DECKS[start.deck].cmd && M.on(endY, +k)); }).sort(function (p, q) { return M.PLAY[start.deck].worth(start, q, x) - M.PLAY[start.deck].worth(start, p, x); });
     var extra = Object.keys(y.cast).filter(function (k) { return b.cast[k] === undefined; });
     miss.forEach(function (k, n) { missed.push(C[k].n); if (n < 2) add('cast', C[k].sn + (C[k].why ? ': ' + C[k].why.charAt(0).toLowerCase() + C[k].why.slice(1) : (C[k].ty & 2) && (C[k].kw & 1) ? ': another attacker with deathtouch, starting next turn.' : ' was a better use of the mana.')); });
     if (!miss.length && extra.length) add('wait', C[extra[0]].sn + ' can wait.' + (C[extra[0]].saves ? ' It\'s worth more as an answer when someone goes after your creatures.' : ''));
@@ -100,6 +100,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     if (!r.length && b.atk && y.atk) {
       var first = function (a, s) { var h = {}; Object.keys(a).forEach(function (id) { h[a[id]] = 1; }); return Object.keys(h).filter(function (o) { return !s.opp[o].p; }).length; }, wide = function (a) { var h = {}; Object.keys(a).forEach(function (id) { h[a[id]] = 1; }); return Object.keys(h).length; };
       if (M.DECKS[start.deck].goal === 'poison' && first(b.atk, start) > first(y.atk, start)) add('who', 'Give each player a first counter early. Proliferate only adds to players who already have some.');
+      else if (start.nice && JSON.stringify(b.atk) !== JSON.stringify(y.atk)) add('who', 'The same attackers do more against other players. ' + (start.fi ? through(sB, b.atk, Object.keys(b.atk).filter(function (id) { return b.atk[id] !== y.atk[id]; }).map(function (id) { var p = M.byId(sB, +id); return p ? C[p.k].sn : ''; })) : ''));
       else if (wide(b.atk) < wide(y.atk)) add('who', 'Aim at one player. Finishing someone sooner beats spreading the ' + (M.DECKS[start.deck].goal === 'poison' ? 'poison' : 'damage') + ' out.');
       else if (start.fi && JSON.stringify(b.atk) !== JSON.stringify(y.atk)) add('who', 'Same attackers, better aim. ' + through(sB, b.atk, Object.keys(b.atk).filter(function (id) { return b.atk[id] !== y.atk[id]; }).map(function (id) { var p = M.byId(sB, +id); return p ? C[p.k].sn : ''; })));
       else if (JSON.stringify(b.atk) !== JSON.stringify(y.atk)) add('who', 'Same attackers, better split: less ' + (M.DECKS[start.deck].goal === 'poison' ? 'poison wasted past ten.' : 'damage wasted on someone who is already out.'));
@@ -136,6 +137,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     x = colors(b).filter(function (q) { return !(have & (1 << q)) && !(C[y].mm & (1 << q)); }); if (x.length && C[y].mm !== undefined) return 'It makes ' + M.group(x.map(function (q) { return COLOR[q]; })) + ', and you couldn\'t make any yet.';
     if (d.why) return d.why; if (!colors(b).length && (x = /^Makes one colorless mana\. (.+)$/.exec(d.tx || ''))) return x[1].replace(/^Or /, '').replace(/^./, function (c) { return c.toUpperCase(); }); return colors(b).length && !colors(y).length ? 'It makes ' + M.group(colors(b).map(function (q) { return COLOR[q]; })) + ' mana, and ' + C[y].sn + ' doesn\'t.' : '';
   }
+  X.parts = { used: used, blockOf: blockOf, outs: outs, putsOut: putsOut, enough: enough, landWhy: landWhy, labels: labels, left: left };
   X.numbers = function (start, best, you, r) {
     var b = used(best), y = used(you), o = outs(start, best), gone = left(you).opp.map(function (z) { return !!z.out; }), psn = M.DECKS[start.deck].goal === 'poison', nth = 0, ended = you.acts[you.acts.length - 1].t === 'end', endY = you.states[you.states.length - 1], extra = Object.keys(y.cast).filter(function (k) { return b.cast[k] === undefined; });
     return r.why.map(function (w, i) {
@@ -201,7 +203,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     var last = you.acts.length - 1, j = B.judge(an, you.states[last], you.acts[last], o), loss = j.raw < Math.max(0.03, 2 * j.se) ? 0 : j.raw;
     // of the lines that are just as good, show the one closest to what the player did
     var mine = {}; you.acts.forEach(function (a) { mine[JSON.stringify(a)] = 1; });
-    var top = an.best, like = -1; an.kept.forEach(function (l) { if (l.n < an.kept[0].n || B.mean(l) - B.mean(an.best) > 0.015) return; var p = B.path(l), n = 0; p.acts.forEach(function (a) { n += mine[JSON.stringify(a)] ? 1 : -0.3; }); if (n > like) { like = n; top = l; } });
+    var top = an.best, like = -1; an.kept.forEach(function (l) { if (l.n < an.kept[0].n || B.place(l) - B.place(an.best) > 0.015) return; var p = B.path(l), n = 0; p.acts.forEach(function (a) { n += mine[JSON.stringify(a)] ? 1 : -0.3; }); if (n > like) { like = n; top = l; } });
     var best = B.path(top), la = best.acts[best.acts.length - 1], sees = la.t !== 'end' && la.t !== 'next' && !result(best).won;
     var y = loss ? X.reasons(an.start, best, you) : { why: [], kinds: [], missed: [] }, lesson = null; if (loss && !(o && o.say)) y.why = X.numbers(an.start, best, you, y);
     if (loss && M.COMBO && M.DECKS[an.start.deck].combo && M.COMBO.missed(an.start, notes(best), notes(you))) { // a step of a combo was there and wasn't taken
@@ -209,7 +211,8 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       y.why = ['This was a step toward the ' + lesson.n + '.'].concat(y.why).slice(0, 3); y.kinds = ['combo'].concat(y.kinds).slice(0, 3);
     }
     var say = loss && o && o.say ? o.say(an.start, best, you, y) : undefined; // another way to put it, for an app that wants its own words
-    return { loss: loss, se: j.se, say: say, you: labels(you), best: labels(best), why: y.why, kinds: y.kinds, missed: y.missed, lesson: lesson, more: sees, gainYou: gain(you, an.start), gainBest: gain(best, an.start), tried: an.count, ph: an.start.ph, ev: an.start.pend.length && (an.start.pend[0].k === 'respond' || an.start.pend[0].k === 'block') ? M.ask(an.start) : '', fi: an.start.fi, odds: an.start.fi ? Math.max(0, Math.min(100, Math.round(100 - 10 * Math.min(j.best, j.you)))) : null };
+    var tell = loss && M.TELL && !(o && o.say) ? M.TELL.turn(an, an.start, best, you, y, o && o.ms ? o.ms * 0.2 : 1500, loss) : null; // in full sentences, for the page after a turn
+    return { loss: loss, se: j.se, say: say, tell: tell, you: labels(you), best: labels(best), why: y.why, kinds: y.kinds, missed: y.missed, lesson: lesson, more: sees, gainYou: gain(you, an.start), gainBest: gain(best, an.start), tried: an.count, ph: an.start.ph, ev: an.start.pend.length && (an.start.pend[0].k === 'respond' || an.start.pend[0].k === 'block') ? M.ask(an.start) : '', fi: an.start.fi, odds: an.start.fi ? Math.max(0, Math.min(100, Math.round(100 - 10 * Math.min(j.best, j.you)))) : null };
   };
 
   // ---- opening hands

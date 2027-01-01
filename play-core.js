@@ -26,11 +26,11 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
   var KW = M.KW, KILL = null; function C(p) { return M.CARDS[p.k]; }
   /* How good is this attack, once they have blocked? In the same units as M.worthOf. */
   X.attackValue = function (s, as) {
-    var F = M.F, v = 0, tox = M.DECKS[s.deck].goal === 'poison', eng = 0, j, i; s.bf.forEach(function (p) { if (C(p).onHit && !C(p).late && !C(p).venom) eng++; });
+    var F = M.F, N = s.nice && M.NICE, soon = null, v = 0, tox = M.DECKS[s.deck].goal === 'poison', eng = 0, j, i; s.bf.forEach(function (p) { if (C(p).onHit && !C(p).late && !C(p).venom) eng++; });
     for (j = 0; j < 3; j++) {
       var at = as.filter(function (a) { return a[1] === j; }).map(function (a) { return M.byId(s, a[0]); }).filter(Boolean); if (!at.length) continue; var o = s.opp[j], b = F.blocks(s, j, at), d = 0, po = 0, hits = 0;
       at.forEach(function (a) { var l = b[a.i], w = M.worthOf(s, a), n = Math.max(0, M.power(s, a)) * (F.atkKw(s, a) & KW.DS ? 2 : 1); if (l) { var q = M.ref(s, 'x' + l[0]), u = F.duel(s, a, q); if (u[0]) v -= w * 0.62; if (u[1]) v += M.worthOf(s, q) * 0.5; if (!(F.atkKw(s, a) & 4)) return; n -= M.tough(s, q); if (n <= 0) return; } if (F.atkKw(s, a) & KW.INF) po += n; else d += n; po += C(a).tox || 0; if ((F.atkKw(s, a) & 1) && s.bf.some(function (p) { return C(p).venom; })) po += 2; hits++; if (C(a).onHit) v += 1.5; });
-      v += hits * eng * 1.2; if (o.p + po >= 10 || o.l <= d) v += 14; else v += po * (o.p + po > 5 ? 1.9 : 1.5) + d * (tox ? 0.08 : 0.24) * (o.l < 20 ? 1.3 : 1);
+      v += hits * eng * 1.2; if (o.p + po >= 10 || o.l <= d) { if (N && !soon) soon = N.early(s, N.lands(s, as)); v += N && soon.indexOf(j) >= 0 ? -8 : 14; } else if (N) v += po * (1.75 - o.p * 0.05) + d * (tox ? 0.08 : 0.24) * (1.3 - 0.3 * N.along(s, o)); else v += po * (o.p + po > 5 ? 1.9 : 1.5) + d * (tox ? 0.08 : 0.24) * (o.l < 20 ? 1.3 : 1);
     }
     // creatures that attack can't block until your next turn
     var inc = 0; s.opp.forEach(function (o) { if (o.out) return; var n = 0; o.bf.forEach(function (p) { if (M.isCreature(p)) n += Math.max(0, M.power(s, p)); }); inc += n; }); var pr = Math.min(1.6, inc * 0.4 / Math.max(1, s.life)); as.forEach(function (a) { var p = M.byId(s, a[0]); if (p && !(M.kws(s, p) & 16)) v -= pr * (1 + M.tough(s, p) * 0.25); }); i = M.atkCost(s, as); return v - i * 0.4;
@@ -39,7 +39,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
   /* Everyone where they get through best, and only those who gain from it. */
   X.spread = function (s, ids) {
     var F = M.F, must = M.mustAttack(s).map(function (p) { return p.i; }), out = []; ids.forEach(function (id) {
-      var a = M.byId(s, id), w = M.worthOf(s, a), b = null, bv = must.indexOf(id) >= 0 ? -99 : 0.25; s.opp.forEach(function (o, j) { if (o.out) return; var v = X.attackValue(s, [[id, j]]) + (10 - Math.min(10, o.l / 4)) * 0.02 + o.p * 0.06, bl = o.bf.filter(function (q) { return F.canBlock(s, q, a); }).length; void bl; void w; if (v > bv) { bv = v; b = j; } }); if (b !== null) out.push([id, b]);
+      var a = M.byId(s, id), w = M.worthOf(s, a), b = null, bv = must.indexOf(id) >= 0 ? -99 : 0.25; s.opp.forEach(function (o, j) { if (o.out) return; var v = X.attackValue(s, [[id, j]]) + ((10 - Math.min(10, o.l / 4)) * 0.02 + o.p * 0.06) * (s.nice ? -1 : 1), bl = o.bf.filter(function (q) { return F.canBlock(s, q, a); }).length; void bl; void w; if (v > bv) { bv = v; b = j; } }); if (b !== null) out.push([id, b]);
     }); return out;
   };
   /* The same attack with fewer going at players who ask for mana, until you can pay. The rest go at somebody else. */
@@ -51,12 +51,13 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') require('./eng
   };
   X.pickAttack = function (s, ids, split) {
     var must = M.mustAttack(s).map(function (p) { return p.i; }), l = [], b = null, bv = must.length ? -1e9 : 0.3, a = X.spread(s, ids); if (a.length) l.push(a); l.push(split(s, ids, true)); if (a.length && a.length < ids.length) l.push(split(s, a.map(function (x) { return x[0]; }), true)); l.slice().forEach(function (as) { if (as && as.length && !affordable(s, as)) l.push(X.cheaper(s, as)); });
+    if (s.nice && M.NICE) { l.push(M.NICE.even(s, ids)); l = l.filter(Boolean).map(function (as) { return M.NICE.soften(s, as); }); }
     l.forEach(function (as) { if (!as || !as.length || !affordable(s, as) || must.some(function (i) { return !as.some(function (x) { return x[0] === i; }); })) return; var v = X.attackValue(s, as); if (v > bv) { bv = v; b = as; } }); if (!b && must.length) b = [0, 1, 2].filter(function (j) { return !s.opp[j].out; }).map(function (j) { return must.map(function (i) { return [i, j]; }); }).filter(function (as) { return affordable(s, as); })[0] || null; return b;
   };
   /* The attacks worth comparing for the coach. */
   X.attacks = function (s, ids, split) {
-    var l = [], seen = {}, a = X.spread(s, ids), must = M.mustAttack(s).map(function (p) { return p.i; }); function add(as) { if (!as || !as.length || !affordable(s, as) || must.some(function (i) { return !as.some(function (x) { return x[0] === i; }); })) return; var q = as.slice().sort(function (x, y) { return x[0] - y[0]; }).join('|'); if (seen[q]) return; seen[q] = 1; l.push([X.attackValue(s, as), as]); }
-    add(a); if (a.length && !affordable(s, a)) add(X.cheaper(s, a)); split(s, ids).forEach(add); if (a.length && a.length < ids.length) split(s, a.map(function (x) { return x[0]; })).forEach(add); if (a.length > 1) a.forEach(function (x) { add(a.filter(function (y) { return y !== x; })); }); a.forEach(function (x) { add([x]); }); ids.forEach(function (id) { if (!a.some(function (x) { return x[0] === id; })) s.opp.forEach(function (o, j) { if (!o.out) add(a.concat([[id, j]])); }); });
+    var l = [], seen = {}, a = X.spread(s, ids), must = M.mustAttack(s).map(function (p) { return p.i; }); function add(as) { if (as && as.length && s.nice && M.NICE) as = M.NICE.soften(s, as); if (!as || !as.length || !affordable(s, as) || must.some(function (i) { return !as.some(function (x) { return x[0] === i; }); })) return; var q = as.slice().sort(function (x, y) { return x[0] - y[0]; }).join('|'); if (seen[q]) return; seen[q] = 1; l.push([X.attackValue(s, as), as]); }
+    if (s.nice && M.NICE) add(M.NICE.even(s, ids)); add(a); if (a.length && !affordable(s, a)) add(X.cheaper(s, a)); split(s, ids).forEach(add); if (a.length && a.length < ids.length) split(s, a.map(function (x) { return x[0]; })).forEach(add); if (a.length > 1) a.forEach(function (x) { add(a.filter(function (y) { return y !== x; })); }); a.forEach(function (x) { add([x]); }); ids.forEach(function (id) { if (!a.some(function (x) { return x[0] === id; })) s.opp.forEach(function (o, j) { if (!o.out) add(a.concat([[id, j]])); }); });
     l.sort(function (x, y) { return y[0] - x[0]; }); return l.slice(0, 14).map(function (x) { return x[1]; });
   };
   function removal() { if (!KILL) { KILL = {}; ['Beast Within', 'Swords to Plowshares', 'Path to Exile', 'Pongify', 'Rapid Hybridization', 'Boseiju, Who Endures', 'Cyclonic Rift'].forEach(function (n) { KILL[M.K[n]] = 1; }); } return KILL; }

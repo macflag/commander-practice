@@ -98,6 +98,18 @@ in Settings, behind the gear. (Results of kind `quick` come from a page for rati
 Pages that only scroll run to the bottom edge of the screen. From the Home Screen an iPhone sometimes reports a height that is short by the clock bar;
 `bottom_` in `app.js` makes up for it, and `node tests/browser.js settings` imitates it.
 
+**A casual table** (`casual.js`, on unless switched off in Settings; `s.nice`). Everyone stays in as long as possible. Knocking someone out is fine only when nobody else is
+left, when you could finish everyone else next turn with the blocks they'd choose (`canFinish`), or when that player could kill you next turn (`threat`). One definition is used
+everywhere: the coach leaves out lines that put someone out too early (`rude`), the stand-in player softens such an attack, and proliferate skips a player it would put out too early.
+Between plays that are about as good, the coach picks the one that leaves the table most even (`EVEN`); that never changes a score. Doing it anyway costs nothing and gets a
+word on the page. What a position is worth was learned from about 70,000 casual games (the `N` rows in `odds.js`). In tests, following the coach put someone out too early in
+2% of Fynn games, against 61% when playing only to win, and it won about as often. In a quiet game only the turn the last player goes out counts.
+
+**The page after a turn** (`tell.js`). One headline that says what to do, then what you did, what was better, why, and a rule to remember. Every step is folded away, with the
+ones that differ marked. `explain.js` finds the reasons; when there are several, `weigh` looks for the best line that does what you did on each point, and the one that costs
+the most is told in full. The others get a line. A sentence may only say what the table shows: "you couldn't pay for everything" is checked, and a big loss without a clear reason
+says so. `tests/tell.test.js` plays careless turns in all three decks and fails on a gap. Bunny Practice has its own version in `why.js`.
+
 **Aiming.** `targetSheet` in `app.js` shows everything a card can hit as a card, the opponents' too, with its size right now. A fight asks which of
 yours first, then whom. Wherever a tap picks a card, the magnifier (`mag`) opens it without picking it.
 
