@@ -217,6 +217,10 @@
     return show('<div class="big">' + card(k) + '<div class="t"><h2>' + esc(d.n) + '</h2><p class="mut sm">' + esc(d.type.replace('—', '·')) + '<br>' + esc(costText(d)) + '</p>' + (z && z !== d.p + '/' + d.t ? '<p class="sm"><b>' + z + ' right now</b></p>' : '') + '<p>' + esc(d.tx || '') + '</p></div></div>', btn('close', 'Back'));
   }
   function face(s, p, on, open) { return '<span class="fc2' + (on ? ' on' : '') + '"' + (open ? zoomable(p) : '') + '>' + card(p.k) + '<i class="pt">' + M.power(s, p) + '/' + M.tough(s, p) + '</i></span>'; }
+  /* A small magnifier on a card you can pick: it opens the card full size, and only a tap beside it picks the card. what: see zoomable. */
+  function mag(what) { return '<span class="mag"' + zoomable(what) + '>🔍</span>'; }
+  function pickCard(k) { return '<span class="fc2">' + card(k) + mag(k) + '</span>'; }
+  function pickPerm(s, p) { return M.isCreature(p) ? face(s, p).replace(/<\/span>$/, function () { return mag(p) + '</span>'; }) : '<span class="fc2">' + card(p.k) + mag(p) + '</span>'; }
   function own(p) { return p.w ? M.OPP[p.w - 1] + '\'s ' + C[p.k].sn : 'Your ' + C[p.k].sn; }
   /* What happens between an attacker and its blockers, in a few words. [headline, detail, good even or bad] */
   function clash(s, a, bl) {
@@ -394,11 +398,12 @@
     var s = G.s, xs = M.uniq(acts.map(function (a) { return a.x || 0; }));
     if (xs.length > 1) return show('<h2>How much is X?</h2><div class="stack">' + xs.map(function (n) { var l = acts.filter(function (a) { return (a.x || 0) === n; }), arg = l.length === 1 ? 'act" data-arg="' + esc(JSON.stringify(l[0])) : 'targets" data-arg="' + esc(JSON.stringify(l)); return '<button class="btn" data-do="' + arg + '">' + n + '</button>'; }).join('') + '</div>');
     if (acts[0].dh !== undefined) return show('<h2>Which card do you discard?</h2><div class="pick">' + M.uniq(acts.map(function (a) { return a.dh; })).map(function (h) { var l = acts.filter(function (a) { return a.dh === h; }); return '<button data-do="' + (l.length > 1 ? 'targets' : 'act') + '" data-arg="' + esc(JSON.stringify(l.length > 1 ? l.map(function (a) { return a; }) : l[0])) + '">' + card(h) + esc(C[h].sn) + '</button>'; }).join('') + '</div>');
-    return show('<h2>On what?</h2><div class="pick">' + acts.map(function (a) {
-      var arg = ' data-do="act" data-arg="' + esc(JSON.stringify(a)) + '"';
-      var d = C[a.k], inG = a.t === 'cast' && d.inGrave, p = typeof a.tg === 'number' && !inG ? M.byId(s, a.tg) : null, cap = inG ? C[a.tg].n : p ? C[p.k].sn + (p.tp ? ', tapped' : '') : a.tg ? whose(s, a.tg) : 'No target'; if (a.foe !== undefined) cap += ' against ' + whose(s, a.foe);
-      return '<button' + arg + '>' + (inG ? card(a.tg) : p ? card(p.k) : '<span class="card"><span>' + esc(cap) + '</span></span>') + esc(cap) + '</button>';
-    }).join('') + '</div>');
+    var key = function (a) { return a.tg === undefined ? '' : String(a.tg); }, first = M.uniq(acts.map(key)), fights = acts.some(function (a) { return a.foe !== undefined; }), whom = fights && first.length === 1; // a fight: first which of yours, then whom
+    function tile(l) {
+      var a = l[0], r = whom ? a.foe : a.tg, inG = a.t === 'cast' && C[a.k].inGrave && !whom, p = inG || r === undefined ? null : M.ref(s, r), cap = inG ? C[r].n : p ? (p.w ? whose(s, r) : C[p.k].sn) + (p.tp ? ', tapped' : '') : r ? whose(s, r) : 'No target';
+      return '<button data-do="' + (l.length > 1 ? 'targets' : 'act') + '" data-arg="' + esc(JSON.stringify(l.length > 1 ? l : a)) + '">' + (inG ? pickCard(r) : p ? pickPerm(s, p) : '<span class="card"><span>' + esc(cap) + '</span></span>') + '<span>' + esc(cap) + '</span></button>';
+    }
+    return show('<h2>' + (whom ? 'Against whom?' : fights ? 'Which of your creatures?' : 'On what?') + '</h2><div class="pick">' + (fights && !whom ? first.map(function (f) { return acts.filter(function (a) { return key(a) === f; }); }) : acts.map(function (a) { return [a]; })).map(tile).join('') + '</div>');
   }
   function pendSheet() {
     if (G.s.pend[0].k === 'block') return blockSheet();
