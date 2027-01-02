@@ -2,7 +2,7 @@
 // A new file the app needs has to be added to FILES. Card pictures are kept once they have been seen.
 'use strict';
 var CACHE = 'commander-app', PICS = 'commander-pics'; // other apps share this web address: only ever open these two
-var FILES = ['./', 'engine.js', 'common.js', 'fynn.js', 'pantlaza.js', 'kefnet.js', 'foe-cards.js', 'foes.js', 'foe-fx.js', 'odds.js', 'combo.js', 'play-core.js', 'casual.js', 'fynn-play.js', 'pantlaza-play.js', 'kefnet-play.js', 'brain.js', 'hands.js', 'explain.js', 'tell.js', 'cant.js', 'results.js', 'guides.js', 'pics.js', 'app.js', 'worker.js', 'manifest.json', 'icon.png'];
+var FILES = ['./', 'engine.js', 'common.js', 'fynn.js', 'pantlaza.js', 'kefnet.js', 'foe-cards.js', 'foes.js', 'foe-fx.js', 'fynn-more.js', 'odds.js', 'combo.js', 'play-core.js', 'casual.js', 'fynn-play.js', 'pantlaza-play.js', 'kefnet-play.js', 'brain.js', 'hands.js', 'explain.js', 'tell.js', 'cant.js', 'results.js', 'guides.js', 'pics.js', 'app.js', 'worker.js', 'manifest.json', 'icon.png'];
 var SLOW = 4000, HOME = new URL('./', self.location.href), useSaved = 0;
 function save() { return caches.open(CACHE).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(new URL(f, HOME), { cache: 'no-cache' }); })); }); }
 function saved(f) { return caches.open(CACHE).then(function (c) { return c.match(new URL(f, HOME)); }).then(function (r) { return r && give(r); }); }

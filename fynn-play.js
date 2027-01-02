@@ -70,6 +70,17 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   val('Worldly Tutor', function (s, x) { return P.card * 1.1; });
   val('Hornet Nest', function (s, x) { return 0.05; });
   val('Viridian Corrupter', function (s, x) { return (2 * x.v + (x.all && x.fy ? 2 * x.v : 0)) * vL(x); });
+  // the ones that joined later; how much they are worth was set by measuring
+  var hm = V[k('Hit-Monkey')], mu = V[k('Mugato')], ZEN = k('Green Sun\'s Zenith'), SPHERE = k('Glistening Sphere'), CHAMP = k('Champion of Lambholt');
+  val('Hit-Monkey', function (s, x) { return 2 * hm(s, x); });
+  val('Mugato', function (s, x) { return 1.8 * mu(s, x); });
+  val('Champion of Lambholt', function (s, x) { return (0.75 + 0.45 * x.h * x.hitters * (x.fy ? 1 : 0.5)) * vL(x); });
+  val('Glistening Sphere', function (s, x) { return P.mana * Math.max(0.2, 5 - x.lands * 0.6) * 0.6 + P.pro * x.pz * x.v; });
+  val('Wurmquake', function (s, x) { var n = 1; s.opp.forEach(function (o) { if (!o.out && o.p >= 3) n++; }); return n * x.v * (2.6 + (x.all && x.fy ? 4 : 0)) * vL(x); });
+  val('Green Sun\'s Zenith', function (s, x) { var z = zenith(s, x, x.lands)[0]; return z ? z.v : 0; });
+  function fast(c) { return M.FILT.greencr(C[c]) && !!(C[c].kw & KW.HA); } // it can attack at once, so it may be the one that wins
+  /* What the Zenith could bring out for up to max mana: the best creature at each cost, the best of those first. */
+  function zenith(s, x, max) { var by = {}; M.uniq(s.lib).forEach(function (c) { var d = C[c], v; if (!M.FILT.greencr(d) || d.c.tot > max) return; v = worth(s, c, x) - 0.1; if (!by[d.c.tot] || v > by[d.c.tot].v) by[d.c.tot] = { x: d.c.tot, v: v }; }); return Object.keys(by).map(function (n) { return by[n]; }).sort(function (a, b) { return b.v - a.v; }); }
   function hasLand(s) { for (var i = 0; i < s.hand.length; i++) if (C[s.hand[i]].ty & 1) return true; return false; }
   function worth(s, c, x) { var f = V[c]; return f ? f(s, x) : (C[c].saves && s.tr ? 1.2 : 0.02); }
 
@@ -126,7 +137,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     left.sort(function (a, b) { return a - b; }); left.forEach(function (n) { t += Math.max(P.min, n / r); sum += t; });
     return 0.6 * t + 0.4 * sum / 3;
   }
-  var PRO = {}; ['Evolution Sage', 'Bloated Contaminator', 'Contaminant Grafter', 'Contagion Engine', 'Karn\'s Bastion', 'Smell Fear', 'Unnatural Restoration', 'Pollenbright Druid', 'Cankerbloom', 'Sword of Truth and Justice'].forEach(function (n) { PRO[k(n)] = 1; });
+  var PRO = {}; ['Evolution Sage', 'Bloated Contaminator', 'Contaminant Grafter', 'Contagion Engine', 'Karn\'s Bastion', 'Smell Fear', 'Unnatural Restoration', 'Pollenbright Druid', 'Cankerbloom', 'Sword of Truth and Justice', 'Glistening Sphere'].forEach(function (n) { PRO[k(n)] = 1; });
 
   // ---- answering questions
   function bestTarget(s, x, f) { var b = null, bv = -1; s.bf.forEach(function (p) { if (!M.isCreature(p)) return; var v = f(p); if (v > bv) { bv = v; b = p; } }); return b; }
@@ -203,7 +214,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   }
   function needLand(s, x) { return s.hand.some(function (c) { return !(C[c].ty & 1) && C[c].c.tot === M.manaLeft(s) + 1; }); }
 
-  var ORDER = {}; ['Sol Ring', 'Nature\'s Lore', 'Beast Whisperer', 'Guardian Project', 'Harmonize', 'Elven Chorus', 'Fynn, the Fangbearer', 'Vorinclex, Monstrous Raider', 'Tyrranax Rex', 'Questing Beast'].forEach(function (n, i) { ORDER[k(n)] = 50 - i; });
+  var ORDER = {}; ['Sol Ring', 'Nature\'s Lore', 'Beast Whisperer', 'Guardian Project', 'Harmonize', 'Elven Chorus', 'Fynn, the Fangbearer', 'Vorinclex, Monstrous Raider', 'Tyrranax Rex', 'Questing Beast'].forEach(function (n, i) { ORDER[k(n)] = 50 - i; }); ORDER[SPHERE] = 49.5; ORDER[CHAMP] = 46.5;
   var LATE = {}; ['Smell Fear', 'Unnatural Restoration', 'Pollenbright Druid', 'Thirsting Roots'].forEach(function (n) { LATE[k(n)] = 1; });
   var TRI = k('Triumph of the Hordes'), INK = k('Inkmoth Nexus'), BAST = k('Karn\'s Bastion'), WAR = k('War Room'), ENG = k('Contagion Engine'), CANK = k('Cankerbloom'), LAIR = k('Lair of the Hydra'), BOOTS = k('Swiftfoot Boots'), SWORD = k('Sword of Truth and Justice'), TUT = k('Worldly Tutor'), AMB = k('Ambush Viper'), SAFE = {}; C.forEach(function (d) { if (d.saves) SAFE[d.k] = d.saves; });
 
@@ -227,8 +238,9 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
       if (c === K['Infectious Bite']) { var m2 = M.myCreatures(s)[0], oi = firstWith(s); if (!m2 || !oi) return; a.tg = m2.i; a.foe = oi; }
       if (c === K['Thirsting Roots']) a.mode = (x.lands < 5 && !s.ld && !hasLand(s)) || !y.pz ? 0 : 1;
       if (c === K['Unnatural Restoration']) { var bg = null, bv = -1; M.uniq(s.grave).forEach(function (g) { if (C[g].ty & 48) return; var vv = (C[g].ty & 1) ? 0.1 : worth(s, g, x); if (vv > bv) { bv = vv; bg = g; } }); if (bg === null) return; a.tg = bg; v += bv * 0.4; }
+      if (c === ZEN) { var z = zenith(s, x, land - 1)[0]; if (z && z.v > 0.7) { a.x = z.x; items.push({ a: a, c: z.x + 1, v: z.v, o: 47.5 }); } return; }
       if (v < 0.04) return;
-      var late = LATE[c] && !(c === K['Thirsting Roots'] && a.mode === 0); if (late) v += fin1;
+      var late = (LATE[c] && !(c === K['Thirsting Roots'] && a.mode === 0)) || (c === SPHERE && x.pz > 0); if (late) v += fin1;
       items.push({ a: a, c: d.c.tot, v: v, late: late, o: late ? -5 : c === TRI ? -4 : ORDER[c] || (d.ty & 2 ? 10 : 5) });
     });
     if (s.cz) { var cc = 2 + 2 * s.tax; items.push({ a: { t: 'cast', k: FYNN, f: 'c' }, c: cc, v: worth(s, FYNN, x), o: ORDER[FYNN] }); }
@@ -258,7 +270,7 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
     var go = null; for (var n = pk.l; n; n = n.n) { var it = items[n.j]; if (main1 && it.late) continue; if (!go || it.o > go.o) if (payable(s, it.a)) go = it; }
     return go ? go.a : null;
   }
-  function payable(s, a) { if (a.t === 'cast') return M.canPay(s, M.castCost(s, a.k, a.f)); var p = M.byId(s, a.p), d = C[p.k].ab[a.a]; return M.canPay(s, d.c, d.tap || d.self || d.x ? p.i : 0, a.x); }
+  function payable(s, a) { if (a.t === 'cast') return M.canPay(s, M.castCost(s, a.k, a.f, a)); var p = M.byId(s, a.p), d = C[p.k].ab[a.a]; return M.canPay(s, d.c, d.tap || d.self || d.x ? p.i : 0, a.x); }
   /* Other people's turns: a tutor, a surprise creature, or spare mana. */
   function window_(s, x) {
     var m = M.manaLeft(s); if (m > 0) {
@@ -273,9 +285,11 @@ if (typeof require !== 'undefined' && typeof MTG === 'undefined') { require('./e
   function worthTrying(s, a) {
     if (s.fi) { var wf = M.CORE.worthFight(s, a); if (wf !== undefined) return wf; }
     var d, p; switch (a.t) {
+      case 'ch': if (a.k === undefined || s.pend[0].ok !== 'greencr') return true; if (!s.zen) { var zx = look(s); s.zen = M.choices(s, s.pend[0]).filter(function (c) { return c.k !== undefined; }).sort(function (b, c) { return worth(s, c.k, zx) - worth(s, b.k, zx); }).slice(0, 6).map(function (c) { return c.k; }); } return s.zen.indexOf(a.k) >= 0 || fast(a.k);
       case 'cast':
         d = C[a.k]; if (d.n === 'Arachnogenesis' || d.n === 'Obscuring Haze' || d.n === 'Dolmen Gate') return false;
         if (d.n === 'Beast Within') return false;
+        if (a.k === ZEN) return zenith(s, look(s), M.manaLeft(s) - 1).slice(0, 3).some(function (z) { return z.x === a.x; }) || s.lib.some(function (c) { return fast(c) && C[c].c.tot === a.x; });
         if (a.k === TUT && s.ph !== 'ot') return s.hand.indexOf(K.Harmonize) >= 0 || s.bf.some(function (q) { var w = C[q.k]; return w.onCastC || (w.onEnter && w.ty === 8) || q.k === WAR || (w.onHit && !w.late && q.k !== FYNN); });
         if (d.saves) { if (!s.bf.some(function (q) { return C[q.k].onAim; }) && !(d.n === 'Snakeskin Veil' && (M.kws(s, M.byId(s, a.tg)) & 2))) return false; p = M.byId(s, a.tg); if (!p || !M.isCreature(p)) return false; return d.n === 'Snakeskin Veil' ? (M.kws(s, p) & 2) || p === M.myCreatures(s)[0] : p === M.myCreatures(s)[0]; }
         if (d.n === 'Smell Fear') return a.foe === undefined ? a.tg === M.myCreatures(s)[0].i : (C[M.byId(s, a.tg).k].onHurt && a.foe === firstWith(s));

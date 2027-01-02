@@ -182,7 +182,7 @@ if (typeof require !== 'undefined' && (typeof MTG === 'undefined' || !MTG.FOE_CA
   F.atkKw = atkKw;
   function canBlock(s, b, a) {
     if (b.tp || !M.isCreature(b)) return false; var kb = M.kws(s, b), ka, d = C[b.k]; if (kb & K.NB || (d.cant && !b.w && d.cant(s, b))) return false; ka = M.kws(s, a); if (ka & K.UNB) return false; if ((ka & K.FLY) && !(kb & (K.FLY | K.REACH))) return false; if ((kb & K.FOF) && !(ka & K.FLY)) return false;
-    var q = pro(s, a); if (q && (q & (d.col || 0))) return false; d = C[a.k]; if (d.dodge && d.dodge(s, b)) return false; return true;
+    var q = pro(s, a); if (q && (q & (d.col || 0))) return false; d = C[a.k]; if (d.dodge && d.dodge(s, b)) return false; if (!a.w) for (var i = 0; i < s.bf.length; i++) if (C[s.bf[i].k].smallNo && M.power(s, b) < M.power(s, s.bf[i])) return false; return true;
   }
   F.canBlock = canBlock;
   /* Who dies if b blocks a: [a dies, b dies]. */

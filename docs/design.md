@@ -27,7 +27,7 @@ they are in danger, and block to win a fight or to stay alive. Ann holds up mana
 - *The coach* plays two more of your turns in each trial and then judges the position. `F.view` lists what matters and `odds.js`
   holds the weights, learned from about 170,000 finished games. A loss of 1 is ten games in a hundred.
   On the same 180 deals, following it won 125 games and the ordinary automatic player won 46.
-- *Strength.* An ordinary automatic player wins 26 games in 100 with Fynn, 25 with Pantlaza and 36 with Kefnet (22 to 29
+- *Strength.* An ordinary automatic player wins 32 games in 100 with Fynn, 25 with Pantlaza and 36 with Kefnet (22 to 29
   when one move in twenty is random). An even table of four gives 25. `F.T.you` sets how much they aim at you, per deck. That is the place to add difficulty levels.
 - *Time.* The worker gives each look a few seconds (`patience` in `app.js`): most for the first part of a turn, less for later
   ones. When there are more lines than time, `hurry` in `brain.js`
@@ -83,7 +83,7 @@ to be true after every move of thousands of random games. Each opponent's turn i
 - Kefnet: opponents vote for money on Expropriate. Prismatic Lens can't turn mana blue. Jace's last ability is left out, and his
   +2 only looks at your own library. You can only stop opponents' spells, and Narset's Reversal answers your own spell only if
   it gives an extra turn or costs five or more. Returning your own cards offers the ones that do something when they come back.
-- Bow of Nylea has no "2 damage to a flier" choice.
+- Bow of Nylea has no "2 damage to a flier" choice. Wurmquake can't be cast again from the graveyard (ten mana).
 - Pump effects during an attack happen before attackers are named, except Wasteland Viper from hand.
 
 **Card sizes.** `fit()` in `app.js` picks the largest cards that keep the whole hand and table in view, after every change.
@@ -132,6 +132,11 @@ only be cast at the opponents' removal. A turn played after "Show me the play" i
 
 **Sending results** is off by default. The store only adds, and its address is typed in on each device, so it isn't in
 this code.
+
+**Changing a deck.** Saved games and results know a card by its number, the order it was added in, so a card never leaves its file and a new one never
+goes in the middle. Fynn's later cards are in `fynn-more.js`, which loads after every other card and swaps them into the list. A card that left is still
+tested: name it in `LEFT` in `tests/setup.js`. Then: a picture in `pics.js`, what it is worth to the stand-in player, its group in `tell.js` if it helps
+all attackers or draws cards, the guide, and the opening hands again with `tools/hands.js` and `tools/hands-table.js`.
 
 **Adding a deck:** a card file like `fynn.js`, a stand-in player like `fynn-play.js`, pictures in `pics.js`, a table from
 `tools/hands.js` and `tools/hands-table.js`, tests, and an entry in `DECKS` in `app.js`.

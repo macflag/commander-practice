@@ -713,7 +713,7 @@ var MTG = (typeof globalThis !== 'undefined' ? globalThis : self).MTG = (typeof 
     if (d.aura && !p) { say(s, d.n + ' has nothing to go on any more.'); bin(s, k); return; }
     var q = enter(s, [k], { cast: 1, hand: f === 'h', alt: a.alt })[0]; if (d.aura) { q.at = a.tg; if (d.onAttach) d.onAttach(s, q, a); }
   }
-  function after(s, k, a) { var d = C[k]; if (a.back) s.hand.push(k); else if (d.exiles) s.exile.push(k); else if (d.toLib) { s.lib.push(k); shuffle(s); } else s.grave.push(k); }
+  function after(s, k, a) { var d = C[k]; if (a.back) s.hand.push(k); else if (d.exiles) s.exile.push(k); else if (d.toLib || d.home) { s.lib.push(k); shuffle(s); } else s.grave.push(k); } // home: back into the library once it has done its work
   M.after = after;
   M.apply = function (s, a) { act(s, a); run(s); return s; };
   M.startTurn = startTurn; M.act = act;

@@ -9,7 +9,7 @@
   function plural(l) { return l.length > 1 || /^\d/.test(group(l)); }
 
   // ---- what kind of card it is, for the reason and the rule
-  var HIT = set(['Ohran Frostfang', 'Toski, Bearer of Secrets', 'Curious Altisaur']), EACH = set(['Bow of Nylea', 'Saryth, the Viper\'s Fang']), SAFE = set(['Dolmen Gate']), TEAM = set(['Triumph of the Hordes', 'Akroma\'s Will', 'Garruk\'s Uprising', 'Devil Dinosaur', 'Regal Imperiosaur', 'Rhythm of the Wild', 'Regisaur Alpha', 'Palani\'s Hatcher', 'Vorinclex, Monstrous Raider']);
+  var HIT = set(['Ohran Frostfang', 'Toski, Bearer of Secrets', 'Curious Altisaur']), EACH = set(['Bow of Nylea', 'Saryth, the Viper\'s Fang']), SAFE = set(['Dolmen Gate']), TEAM = set(['Triumph of the Hordes', 'Champion of Lambholt', 'Akroma\'s Will', 'Garruk\'s Uprising', 'Devil Dinosaur', 'Regal Imperiosaur', 'Rhythm of the Wild', 'Regisaur Alpha', 'Palani\'s Hatcher', 'Vorinclex, Monstrous Raider']);
   var CARDS = set(['Beast Whisperer', 'Guardian Project', 'Sylvan Library', 'The Great Henge', 'Vaultborn Tyrant', 'Runic Armasaur', 'Rhystic Study', 'Mystic Remora', 'Archmage Emeritus', 'Elven Chorus', 'Descendants\' Path', 'Bonehoard Dracosaur', 'Lurking Predators']), KILL = set(['Beast Within', 'Swords to Plowshares', 'Path to Exile', 'Pongify', 'Rapid Hybridization', 'Cyclonic Rift', 'Boseiju, Who Endures', 'Viridian Corrupter', 'Infectious Bite']);
   function early(k) { return !!(HIT[k] || EACH[k] || SAFE[k] || TEAM[k]); }
   function isMana(k) { var d = C[k]; return !(d.ty & 1) && !!(d.mm || d.manaNow || /You're a land ahead|extra mana every|blue mana every/i.test(d.why || '')) && !(d.ty & 2 && +d.p > 2); }

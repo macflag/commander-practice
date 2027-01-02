@@ -1,6 +1,6 @@
 // Runs the coach away from the screen, so the page never freezes.
 'use strict';
-importScripts('engine.js', 'common.js', 'fynn.js', 'pantlaza.js', 'kefnet.js', 'foe-cards.js', 'foes.js', 'foe-fx.js', 'odds.js', 'combo.js', 'play-core.js', 'casual.js', 'fynn-play.js', 'pantlaza-play.js', 'kefnet-play.js', 'brain.js', 'hands.js', 'explain.js', 'tell.js');
+importScripts('engine.js', 'common.js', 'fynn.js', 'pantlaza.js', 'kefnet.js', 'foe-cards.js', 'foes.js', 'foe-fx.js', 'fynn-more.js', 'odds.js', 'combo.js', 'play-core.js', 'casual.js', 'fynn-play.js', 'pantlaza-play.js', 'kefnet-play.js', 'brain.js', 'hands.js', 'explain.js', 'tell.js');
 var kept = {}, effort = 2; // eases off on a slow phone
 /* The first look of a turn may take longest: the player is still thinking. */
 function look(start, ms) { var t = Date.now(), an = MTG.BRAIN.analyze(start, effort, ms || 4000); if (Date.now() - t > 2500) effort = Math.max(0.6, effort * 0.6); return an; }

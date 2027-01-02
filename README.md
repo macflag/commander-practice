@@ -14,7 +14,7 @@ shows the play second, and every mistake is explained: what happened, what was b
 Built for an iPhone home screen: open the page in Safari, then Share → Add to Home Screen. It opens with no signal once it
 has been opened with one. On an iPad or a computer it uses the whole window; the Screen setting forces either layout.
 
-- `engine.js` the rules. `common.js` shared questions and cards. `fynn.js`, `pantlaza.js`, `kefnet.js` every card in each deck.
+- `engine.js` the rules. `common.js` shared questions and cards. `fynn.js`, `pantlaza.js`, `kefnet.js` every card in each deck. `fynn-more.js` the cards that joined later, and what they replaced.
 - `foes.js` the opponents' turns and all combat. `foe-cards.js` their three decks. `foe-fx.js` what each of their cards does. `odds.js` how good a position is.
 - `combo.js` Kefnet's six ways to win: the pieces, what finds them, the hint and the lesson.
 - `fynn-play.js`, `pantlaza-play.js`, `kefnet-play.js` quick stand-in players (`play-core.js` is what they share). `brain.js` compares ways to play a turn. `explain.js` scores and reasons. `tell.js` turns them into full sentences for the page after a turn. `casual.js` the manners of a casual table. `cant.js` says why an ability or a card can't be used right now; a new card with a condition needs its line there (a test checks).
@@ -31,7 +31,7 @@ has been opened with one. On an iPad or a computer it uses the whole window; the
 - `store/` an add-only store for results, off unless the player gives the app its address.
 - `docs/design.md` how it works, what is simplified, and how to add a deck.
 
-**Test:** `node --test tests/`, then `DECK=kefnet node tests/browser.js play 7 1` (0 quiet, 1 with trouble, 2 real opponents), `node tests/browser.js save`,
+**Test:** `node --test tests/*.test.js`, then `DECK=kefnet node tests/browser.js play 7 1` (0 quiet, 1 with trouble, 2 real opponents), `node tests/browser.js save`,
 `results`, `send`, `combo`, `hint`, `lesson`, `aim`, `choice`, `guide`, `settings`, `tell` and `swipe` with the local server running. Run both after any change.
 `SIZE=1920x970` in front plays at another screen size, and `node tests/browser.js shots <folder> 440x863 1180x800` saves
 pictures of every screen and checks that nothing is cut off. `node tests/browser.js offline <address>` checks that it opens with no network. **Try it locally:** `node tools/serve.js`, then http://localhost:8123.

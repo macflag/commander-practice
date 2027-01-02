@@ -143,7 +143,7 @@
   function card(k) { var d = C[k]; if (!M.PICS[d.n]) return '<span class="card"><span>' + esc(d.n) + '<br>' + esc(costText(d)) + '</span></span>'; return '<span class="card"><span>' + esc(d.n) + '<br>' + esc(costText(d)) + '</span><img src="' + PIC + M.PICS[d.n] + '" alt="' + esc(d.n) + '" crossorigin="anonymous" draggable="false" onerror="this.remove()"></span>'; }
   /* Your commander's cost right now, with two more for each time before. long: also say how it adds up. */
   function cmdCost(s, long) { var d = C[M.DECKS[s.deck].cmd], n = M.castCost(s, d.k, 'c').tot, ex = 2 * s.tax, t = n + ' mana' + (long && ex && n === d.c.tot + ex ? ' (' + d.c.tot + ' + ' + ex + ' extra)' : ''); return ex ? '<b class="up">' + t + '</b>' : t; }
-  function costText(d) { return (d.ty & 1) ? 'Land' : d.c.tot + ' mana' + (d.p !== undefined ? ', ' + d.p + '/' + d.t : ''); }
+  function costText(d) { return (d.ty & 1) ? 'Land' : (d.c.x ? 'X + ' : '') + d.c.tot + ' mana' + (d.p !== undefined ? ', ' + d.p + '/' + d.t : ''); }
   function btn(act, t, cls, arg, dis) { return '<button class="btn ' + (cls || '') + '" data-do="' + act + '"' + (arg !== undefined ? ' data-arg="' + esc(arg) + '"' : '') + (dis ? ' disabled' : '') + '>' + t + '</button>'; }
   function whose(s, r) { if (r[0] === 'o') return M.OPP[+r[1]]; var p = M.ref(s, r); return p ? M.OPP[p.w - 1] + '\'s ' + C[p.k].sn : 'it'; }
   function many(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
